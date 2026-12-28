@@ -1,0 +1,37 @@
+# Dependencies
+node_modules/
+/.pnp
+.pnp.*
+
+# Testing & Coverage
+coverage/
+
+# Next.js & Build Outputs
+.next/
+out/
+build/
+dist/
+
+# Environment files
+.env
+.env.*
+.env.local
+!.env.example
+!.env.template
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+# Keys & Certificates
+*.pem
+*.key
+
+# Misc & OS
+.DS_Store
+*.tsbuildinfo
+next-env.d.ts
+.vercel/
