@@ -149,6 +149,7 @@ async function start() {
     minWidth: 1024,
     minHeight: 700,
     autoHideMenuBar: true,
+    icon: path.join(__dirname, "..", "build", "icon.ico"),
     webPreferences: {
       contextIsolation: true,
       nodeIntegration: false,

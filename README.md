@@ -40,6 +40,7 @@ npm run db:migrate
 ```bash
 npm run desktop:build
 ```
+The Windows app icon at `build/icon.ico` is generated from the bundled Gathering Hall mark in `frontend/public/icon-512.png`. To use another logo, replace it with a 256×256 `.ico` file. Electron uses it for the app window, desktop shortcut, taskbar, and installer/uninstaller.
 The installer is written to `release/`. Electron desktop runs store SQLite data and generated JWT secrets in the current Windows user's app-data directory; the installed app does not write to Program Files.
 On Windows, back up `%APPDATA%\chamkani-gathering-hall-root` to preserve the installed app's database and secrets.
 When `backend/prisma/local.db` exists, the installer includes a validated SQLite snapshot of its data for first launch. Existing app-data databases are left untouched by upgrades and reinstalls.

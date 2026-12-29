@@ -74,6 +74,7 @@
       "!frontend/.next/cache/**",
       "!frontend/.next/dev/**",
       "frontend/public/**/*",
+      "build/icon.ico",
       "frontend/package.json",
       "runtime/**/*",
       "node_modules/**/*",
@@ -82,11 +83,15 @@
     "asar": false,
     "npmRebuild": false,
     "win": {
+      "icon": "build/icon.ico",
       "target": "nsis"
     },
     "nsis": {
       "oneClick": false,
-      "allowToChangeInstallationDirectory": true
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico"
     }
   },
   "allowScripts": {
