@@ -13,10 +13,9 @@ export async function proxy(request: NextRequest) {
     return NextResponse.next();
   }
 
-  const isSuperAdminPath = url.pathname.startsWith("/super-admin");
   const isOwnerDashboardPath = url.pathname.startsWith("/dashboard");
 
-  if (!isSuperAdminPath && !isOwnerDashboardPath) {
+  if (!isOwnerDashboardPath) {
     return NextResponse.next();
   }
 
@@ -32,5 +31,5 @@ export async function proxy(request: NextRequest) {
 export default proxy;
 
 export const config = {
-  matcher: ["/", "/super-admin/:path*", "/dashboard/:path*"],
+  matcher: ["/", "/dashboard/:path*"],
 };

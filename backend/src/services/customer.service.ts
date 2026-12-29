@@ -1,5 +1,5 @@
 import { prisma } from "../config/prisma.js";
-import { Prisma, PaymentStatus } from "@prisma/client";
+import { Prisma, PaymentStatus } from "../types/prisma.js";
 import { AuthPayload } from "../types/user.types.js";
 import { computeAccountStatus, computeBookingFinancials } from "../utils/financials.js";
 import { getEffectiveOwnerId, isOwnerOrStaff } from "../utils/permissions.js";
@@ -39,9 +39,9 @@ export class CustomerService {
     if (params.search) {
       const q = params.search.trim();
       where.OR = [
-        { name: { contains: q, mode: "insensitive" } },
-        { phone: { contains: q, mode: "insensitive" } },
-        { email: { contains: q, mode: "insensitive" } },
+        { name: { contains: q } },
+        { phone: { contains: q } },
+        { email: { contains: q } },
       ];
     }
 

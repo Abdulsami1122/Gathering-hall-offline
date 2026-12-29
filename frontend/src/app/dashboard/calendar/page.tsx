@@ -22,7 +22,6 @@ import {
 } from "date-fns";
 import { hallApi, Hall, ensureOwnerHall, HALL_QUERY_KEYS } from "@/services/api/hall.api";
 import { bookingApi, CalendarAvailabilityEvent } from "@/services/api/booking.api";
-import { notifyTrialExpired } from "@/lib/trial";
 import { Modal } from "@/components/ui/modal";
 import { BOOKING_EVENT_TYPES, formatEventTypeLabel } from "@/lib/event-types";
 import { useAuth, getSessionHoursLabel } from "@/context/auth-context";
@@ -155,7 +154,7 @@ function parseSearchDate(query: string, referenceDate: Date): Date | null {
 export default function AvailabilityCalendarPage() {
   const searchParams = useSearchParams();
   const queryClient = useQueryClient();
-  const { sessionSettings, brandSettings, hasPermission, isReadOnly } = useAuth();
+  const { sessionSettings, brandSettings, hasPermission } = useAuth();
   const canManageCalendar = hasPermission(STAFF_PERMISSIONS.MANAGE_CALENDAR);
   const canManageBookings = hasPermission(STAFF_PERMISSIONS.MANAGE_BOOKINGS);
   const canPrintVoucher = hasPermission([
@@ -489,10 +488,6 @@ export default function AvailabilityCalendarPage() {
 
   // Helper to open booking modal for a specific date and session
   const openBookingFor = (dateStr: string, session: SessionType = "DAY", prefHallId?: string) => {
-    if (isReadOnly) {
-      notifyTrialExpired();
-      return;
-    }
     if (!canManageBookings) return;
     const defaultHall = prefHallId || (activeHallId !== "ALL" ? activeHallId : (hallsData?.[0]?.id || ""));
     setBookingForm((prev) => ({
@@ -507,10 +502,6 @@ export default function AvailabilityCalendarPage() {
 
   // Helper to open block modal for a specific date
   const openBlockFor = (dateStr: string, session: "DAY" | "NIGHT" | "BOTH" = "BOTH", prefHallId?: string) => {
-    if (isReadOnly) {
-      notifyTrialExpired();
-      return;
-    }
     const defaultHall = prefHallId || (activeHallId !== "ALL" ? activeHallId : (hallsData?.[0]?.id || ""));
     setBlockForm((prev) => ({
       ...prev,

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { HallStatus } from "@prisma/client";
+import { HallStatus } from "../types/prisma.js";
 
 export const createHallSchema = z.object({
   name: z.string().min(2, "Hall name is required").max(100),

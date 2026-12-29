@@ -1,34 +1,11 @@
 import { prisma } from "../config/prisma.js";
 import { hashPassword, comparePassword } from "../utils/password.js";
 import { signAccessToken, signRefreshToken, verifyRefreshToken } from "../utils/jwt.js";
-import { Role, OwnerStatus } from "@prisma/client";
+import { Role, OwnerStatus } from "../types/prisma.js";
 import { UserDTO, AuthPayload } from "../types/user.types.js";
-import { settingsService } from "./settings.service.js";
-import { sendSignupEmails, sendTrialStartedEmail } from "./trialEmail.service.js";
-import { accessService, TRIAL_DAYS } from "./access.service.js";
+import { assertPasswordPolicy } from "./password-policy.service.js";
 import { ALL_STAFF_PERMISSIONS } from "../utils/permissions.js";
-import {
-  ensureStaffSchema,
-  getUserStaffMeta,
-  resolveEffectiveRoleAndPerms,
-} from "../utils/staffSchema.js";
-
-export { TRIAL_DAYS };
-
-/** Trial / lifetime fields for the user object (staff see their hall owner's access). */
-async function accessFields(role: string, userId: string, ownerId: string | null) {
-  const key = role === "STAFF" ? ownerId : role === "HALL_OWNER" ? userId : null;
-  if (!key) return {};
-  const a = await accessService.getAccessInfo(key);
-  return {
-    trialStartedAt: a.trialStartedAt,
-    trialEndsAt: a.trialEndsAt,
-    trialStatus: a.trialStatus,
-    trialDaysLeft: a.trialDaysLeft,
-    isLifetimeAccess: a.isLifetimeAccess,
-    accessRestricted: a.accessRestricted,
-  };
-}
+import { getUserStaffMeta, resolveEffectiveRoleAndPerms } from "../utils/staffSchema.js";
 
 export class AuthService {
   private async getHallContext(userId: string, isStaff: boolean, ownerId?: string | null) {
@@ -49,9 +26,7 @@ export class AuthService {
     email: string;
     phone: string;
     password: string;
-    trial?: boolean;
   }): Promise<{ user: UserDTO; message: string }> {
-    await ensureStaffSchema();
     const existing = await prisma.user.findFirst({
       where: {
         OR: [{ email: data.email.toLowerCase().trim() }, { phone: data.phone.trim() }],
@@ -65,7 +40,7 @@ export class AuthService {
       throw new Error("An account with this phone number already exists.");
     }
 
-    await settingsService.assertPasswordPolicy(data.password);
+    await assertPasswordPolicy(data.password);
     const hashedPassword = await hashPassword(data.password);
 
     const user = await prisma.user.create({
@@ -78,17 +53,6 @@ export class AuthService {
         // Owners are active immediately; the Super Admin can block them later.
         status: OwnerStatus.APPROVED,
       },
-    });
-
-    // "New owner signed up" alert to the Super Admin (background). The 7-day trial and the
-    // owner's welcome email start the first time they sign in.
-    sendSignupEmails({
-      id: user.id,
-      name: user.name,
-      email: user.email,
-      phone: user.phone,
-      createdAt: user.createdAt,
-      trialEndsAt: null,
     });
 
     await prisma.auditLog.create({
@@ -112,11 +76,6 @@ export class AuthService {
       isActive: true,
       hallId: null,
       hallName: null,
-      trialEndsAt: null,
-      trialStatus: "NOT_STARTED",
-      trialDaysLeft: null,
-      isLifetimeAccess: false,
-      accessRestricted: false,
       createdAt: user.createdAt,
       updatedAt: user.updatedAt,
     };
@@ -136,7 +95,6 @@ export class AuthService {
     accessToken: string;
     refreshToken: string;
   }> {
-    await ensureStaffSchema();
     const user = await prisma.user.findUnique({
       where: { email: email.toLowerCase().trim() },
     });
@@ -172,25 +130,7 @@ export class AuthService {
         throw new Error("Your hall owner's account is currently inactive or pending approval.");
       }
     } else if (user.role === Role.HALL_OWNER && user.status !== OwnerStatus.APPROVED) {
-      throw new Error("Your account has been BLOCKED by the Super Admin. Access denied.");
-    }
-
-    if (resolved.effectiveRole !== "SUPER_ADMIN") {
-      const policy = await settingsService.getSecurityPolicy();
-      if (policy.maintenanceMode) {
-        throw Object.assign(
-          new Error("The platform is under maintenance. Please try again shortly."),
-          { statusCode: 503 }
-        );
-      }
-    }
-
-    // First sign-in of a hall owner starts the one-time 7-day free trial (never restarts)
-    if (resolved.effectiveRole === "HALL_OWNER") {
-      const started = await accessService.startTrialOnFirstLogin(user.id);
-      if (started) {
-        sendTrialStartedEmail({ id: user.id, name: user.name, email: user.email, trialEndsAt: started.trialEndsAt });
-      }
+      throw new Error("Your account is inactive.");
     }
 
     const authPayload: AuthPayload = {
@@ -243,7 +183,6 @@ export class AuthService {
       isActive: meta.isActive,
       hallId: hallCtx.hallId,
       hallName: hallCtx.hallName,
-      ...(await accessFields(resolved.effectiveRole, user.id, resolved.ownerId)),
       createdAt: user.createdAt,
       updatedAt: user.updatedAt,
     };
@@ -252,7 +191,6 @@ export class AuthService {
   }
 
   async refreshToken(oldRefreshToken: string): Promise<{ accessToken: string; refreshToken: string }> {
-    await ensureStaffSchema();
     let decoded: { userId: string };
     try {
       decoded = verifyRefreshToken(oldRefreshToken);
@@ -335,7 +273,7 @@ export class AuthService {
         statusCode: 400,
       });
     }
-    await settingsService.assertPasswordPolicy(newPassword);
+    await assertPasswordPolicy(newPassword);
 
     await prisma.user.update({ where: { id: userId }, data: { password: await hashPassword(newPassword) } });
     // Sign out every other session; the caller keeps their current access token until it expires.
@@ -389,7 +327,6 @@ export class AuthService {
       isActive: meta.isActive,
       hallId: hallCtx.hallId,
       hallName: hallCtx.hallName,
-      ...(await accessFields(resolved.effectiveRole, meta.id, resolved.ownerId)),
       createdAt: meta.createdAt,
       updatedAt: meta.updatedAt,
     };

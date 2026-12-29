@@ -8,8 +8,6 @@ import { useAuth } from "@/context/auth-context";
 import { hallApi } from "@/services/api/hall.api";
 import { useScrollLock } from "@/hooks/use-scroll-lock";
 import { NotificationBell } from "@/components/notifications/notification-bell";
-import { TrialBadge } from "@/components/plans/trial-badge";
-import { TrialExpiredAlert } from "@/components/plans/trial-expired-alert";
 import { STAFF_PERMISSIONS, StaffPermission } from "@/lib/permissions";
 import { GlassSidebar } from "@/components/layout/glass-sidebar";
 import { UserMenu } from "@/components/layout/user-menu";
@@ -174,8 +172,6 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     if (!isLoading) {
       if (!user) {
         router.push("/login?redirectTo=" + encodeURIComponent(pathname));
-      } else if (user.role === "SUPER_ADMIN") {
-        router.push("/super-admin");
       }
     }
   }, [user, isLoading, router, pathname]);
@@ -261,9 +257,6 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
           {/* Right Header Controls */}
           <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-            {/* Free-trial owners: days left + plans */}
-            {user.role === "HALL_OWNER" && <TrialBadge />}
-
             {/* Functional Real-Time Notification Bell Dropdown */}
             <NotificationBell role={user.role === "STAFF" ? "STAFF" : "HALL_OWNER"} />
 
@@ -287,7 +280,6 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           }`}
         >
           <div className={pathname === "/dashboard/calendar" ? "px-3 pt-3 sm:px-5 empty:hidden" : "empty:hidden"}>
-            <TrialExpiredAlert />
           </div>
           {children}
         </main>

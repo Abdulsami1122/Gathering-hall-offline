@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { PaymentMethod } from "@prisma/client";
+import { PaymentMethod } from "../types/prisma.js";
 
 export const createPaymentSchema = z.object({
   bookingId: z.string().uuid("Valid Booking ID is required"),

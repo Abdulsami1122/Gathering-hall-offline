@@ -6,7 +6,7 @@ export interface User {
   name: string;
   email: string;
   phone: string | null;
-  role: "SUPER_ADMIN" | "HALL_OWNER" | "STAFF";
+  role: "HALL_OWNER" | "STAFF";
   status: "PENDING" | "APPROVED" | "REJECTED" | "BLOCKED";
   isStaff?: boolean;
   ownerId?: string | null;
@@ -14,19 +14,11 @@ export interface User {
   isActive?: boolean;
   hallId?: string | null;
   hallName?: string | null;
-  /** Free trial / lifetime access (for staff: their hall owner's). Dates are ISO strings. */
-  trialStartedAt?: string | null;
-  trialEndsAt?: string | null;
-  trialStatus?: "NOT_STARTED" | "ACTIVE" | "EXPIRED";
-  trialDaysLeft?: number | null;
-  isLifetimeAccess?: boolean;
-  /** Trial expired and no lifetime access: the account is read-only. */
-  accessRestricted?: boolean;
   createdAt: string;
 }
 
 export const authApi = {
-  async register(data: { name: string; email: string; phone: string; password: string; trial?: boolean }) {
+  async register(data: { name: string; email: string; phone: string; password: string }) {
     return api.post<{ user: User; message: string }>("/auth/register", data);
   },
 

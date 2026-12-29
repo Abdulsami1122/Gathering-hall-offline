@@ -1,7 +1,7 @@
 import { Request, Response, NextFunction } from "express";
 import { hallService } from "../services/hall.service.js";
 import { apiSuccess, apiError } from "../utils/apiResponse.js";
-import { HallStatus } from "@prisma/client";
+import { HallStatus } from "../types/prisma.js";
 
 export class HallController {
   async create(req: Request, res: Response, next: NextFunction): Promise<void> {

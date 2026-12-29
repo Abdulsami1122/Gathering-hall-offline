@@ -1,7 +1,7 @@
 import api from "./axios";
 
 export interface SuperAdminOverview {
-  role: "SUPER_ADMIN";
+  role: "HALL_OWNER" | "STAFF";
   totalHalls: number;
   approvedHalls: number;
   totalOwners: number;

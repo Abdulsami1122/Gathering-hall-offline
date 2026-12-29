@@ -1,5 +1,5 @@
 import { prisma } from "../config/prisma.js";
-import { BookingStatus, PaymentMethod, PaymentStatus } from "@prisma/client";
+import { BookingStatus, PaymentMethod, PaymentStatus } from "../types/prisma.js";
 import { AuthPayload } from "../types/user.types.js";
 import {
   karachiEndOfDay,

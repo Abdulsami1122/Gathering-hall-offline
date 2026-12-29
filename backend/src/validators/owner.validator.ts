@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { requiredPhone } from "./phone.js";
-import { OwnerStatus } from "@prisma/client";
+import { OwnerStatus } from "../types/prisma.js";
 
 const ownerStatusEnum = z.enum([OwnerStatus.APPROVED, OwnerStatus.BLOCKED]);
 

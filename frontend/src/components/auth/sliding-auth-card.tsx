@@ -1,18 +1,14 @@
 "use client";
 
 import { PhoneInput } from "@/components/ui/numeric-inputs";
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/context/auth-context";
 import { authApi } from "@/services/api/auth.api";
 import { getFirstAllowedDashboardRoute } from "@/lib/permissions";
-import { settingsApi, PublicSupportSettings } from "@/services/api/settings.api";
 import { Modal } from "@/components/ui/modal";
 import { RevealLetters, RevealAccent, RevealText } from "@/components/auth/hero-reveal";
-import { PlanCards } from "@/components/plans/plan-cards";
-import { planApi, Plan } from "@/services/api/plan.api";
 import {
   User,
   Mail,
@@ -22,7 +18,6 @@ import {
   EyeOff,
   AlertCircle,
   CheckCircle2,
-  Sparkles,
   X,
   HelpCircle,
   MessageCircle,
@@ -44,29 +39,6 @@ export default function SlidingAuthCard({ initialMode = "signin" }: SlidingAuthC
   const [showSignInPassword, setShowSignInPassword] = useState(false);
   const [signInError, setSignInError] = useState<string | null>(null);
   const [signInNotice, setSignInNotice] = useState<string | null>(null);
-  // 7-day free trial: every new account starts with it (from "Start 7-day free trial",
-  // "Create an account" or the mobile switch), and the trial button is always shown under "Sign in".
-  const [trialMode, setTrialMode] = useState(true);
-  const trialUsed = false;
-  const [plansOpen, setPlansOpen] = useState(false);
-  useEffect(() => {
-    // Older versions hid the button forever on this device; forget that.
-    try {
-      localStorage.removeItem("chamkani_trial_signup");
-    } catch {}
-  }, []);
-  const { data: publicPlans = [], isLoading: plansLoading } = useQuery<Plan[]>({
-    queryKey: ["public-plans"],
-    queryFn: async () => ((await planApi.listPublic()) as { plans: Plan[] }).plans,
-    enabled: plansOpen,
-    staleTime: 60_000,
-  });
-  const startTrial = () => {
-    setTrialMode(true);
-    setPlansOpen(false);
-    setSignInError(null);
-    setIsSignUp(true);
-  };
   const [signInLoading, setSignInLoading] = useState(false);
 
   // Sign Up Form State
@@ -86,38 +58,7 @@ export default function SlidingAuthCard({ initialMode = "signin" }: SlidingAuthC
   const [forgotModalOpen, setForgotModalOpen] = useState(false);
 
   // Public Support Contact configured by Super Admin Settings
-  const [localFallbackSupport, setLocalFallbackSupport] = useState<PublicSupportSettings>({
-    supportEmail: "",
-    supportPhone: "",
-    supportWhatsApp: "",
-  });
-
-  useEffect(() => {
-    try {
-      const saved = localStorage.getItem("gathering_hall_system_settings");
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        setLocalFallbackSupport({
-          supportEmail: typeof parsed.supportEmail === "string" ? parsed.supportEmail : "",
-          supportPhone: typeof parsed.supportPhone === "string" ? parsed.supportPhone : "",
-          supportWhatsApp: typeof parsed.supportWhatsApp === "string" ? parsed.supportWhatsApp : "",
-        });
-      }
-    } catch {}
-  }, []);
-
-  const { data: supportData } = useQuery({
-    queryKey: ["public-support-settings"],
-    queryFn: () => settingsApi.getPublicSupport(),
-    staleTime: 30_000,
-    retry: 1,
-  });
-
-  const support: PublicSupportSettings = {
-    supportEmail: (supportData?.support?.supportEmail ?? localFallbackSupport.supportEmail).trim(),
-    supportPhone: (supportData?.support?.supportPhone ?? localFallbackSupport.supportPhone).trim(),
-    supportWhatsApp: (supportData?.support?.supportWhatsApp ?? localFallbackSupport.supportWhatsApp).trim(),
-  };
+  const support = { supportEmail: "", supportPhone: "", supportWhatsApp: "" };
 
   const hasSupport = Boolean(
     support.supportEmail || support.supportPhone || support.supportWhatsApp
@@ -132,9 +73,7 @@ export default function SlidingAuthCard({ initialMode = "signin" }: SlidingAuthC
 
     try {
       const user = await login({ email: signInEmail, password: signInPassword });
-      if (user.role === "SUPER_ADMIN") {
-        router.push("/super-admin");
-      } else if (user.role === "HALL_OWNER") {
+      if (user.role === "HALL_OWNER") {
         if (user.status !== "APPROVED") {
           setSignInError("Your account has been blocked. Please contact system support.");
         } else {
@@ -176,7 +115,6 @@ export default function SlidingAuthCard({ initialMode = "signin" }: SlidingAuthC
         email: signUpForm.email,
         phone: signUpForm.phone,
         password: signUpForm.password,
-        trial: trialMode,
       });
       // Account is active immediately, but the owner signs in themselves:
       // take them to the sign-in form with their email filled in.
@@ -197,16 +135,6 @@ export default function SlidingAuthCard({ initialMode = "signin" }: SlidingAuthC
   return (
     <div className="w-full min-h-screen md:h-screen md:max-h-screen flex flex-col md:flex-row bg-[#f5f0e8] overflow-x-hidden overflow-y-auto md:overflow-hidden select-none relative">
       
-      {/* "View plans" sits on the seam between the form side and the photo (desktop) */}
-      <button
-        type="button"
-        onClick={() => setPlansOpen(true)}
-        className="hidden md:inline-flex absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-30 items-center gap-2 rounded-full border border-[#c28e36]/50 bg-white/95 backdrop-blur px-4 py-2.5 text-xs font-bold text-[#1e382b] shadow-[0_8px_24px_rgba(0,0,0,0.25)] hover:bg-white hover:scale-105 active:scale-100 transition cursor-pointer"
-      >
-        <Sparkles className="h-4 w-4 text-[#c28e36]" />
-        View plans
-      </button>
-
       {/* ============================================================== */}
       {/* DESKTOP SLIDING BLADE: FULL SCREEN 50% SPLIT (TOP TO BOTTOM)   */}
       {/* ============================================================== */}
@@ -430,14 +358,6 @@ export default function SlidingAuthCard({ initialMode = "signin" }: SlidingAuthC
               Sign In
             </button>
             <button
-              type="button"
-              onClick={() => setPlansOpen(true)}
-              className="shrink-0 mx-1 inline-flex items-center gap-1 rounded-full border border-amber-300/50 bg-amber-400/15 px-2.5 py-1 text-[11px] font-bold text-amber-200 hover:bg-amber-400/25 transition cursor-pointer"
-            >
-              <Sparkles className="h-3 w-3 text-amber-300" />
-              Plans
-            </button>
-            <button
               onClick={() => {
                 setIsSignUp(true);
                 setSignUpError(null);
@@ -559,16 +479,6 @@ export default function SlidingAuthCard({ initialMode = "signin" }: SlidingAuthC
               {signInLoading ? "Signing in..." : "Sign in"}
             </button>
 
-            {!trialUsed && (
-              <button
-                type="button"
-                onClick={startTrial}
-                className="group w-full rounded-full border border-[#c28e36]/60 bg-gradient-to-r from-[#fffaf0] to-[#fbf1dc] hover:from-[#fdf3e0] hover:to-[#f8e6c2] py-3 text-sm font-bold text-[#7a5310] shadow-sm active:scale-[0.99] transition-all cursor-pointer flex items-center justify-center gap-2"
-              >
-                <Sparkles className="h-4 w-4 text-[#c28e36] transition-transform group-hover:rotate-12" />
-                Start 7-day free trial
-              </button>
-            )}
           </form>
 
           {/* Toggle Link to Sign Up */}
@@ -578,7 +488,6 @@ export default function SlidingAuthCard({ initialMode = "signin" }: SlidingAuthC
               <button
                 type="button"
                 onClick={() => {
-                  setTrialMode(true);
                   setIsSignUp(true);
                   setSignInError(null);
                 }}
@@ -636,19 +545,11 @@ export default function SlidingAuthCard({ initialMode = "signin" }: SlidingAuthC
         <div className="w-full max-w-[360px] sm:max-w-[380px] mx-auto">
           {(
             <>
-              {trialMode && (
-                <span className="mb-2 inline-flex items-center gap-1.5 rounded-full border border-[#c28e36]/50 bg-[#fdf3e0] px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-[#7a5310]">
-                  <Sparkles className="h-3.5 w-3.5 text-[#c28e36]" />
-                  7-day free trial
-                </span>
-              )}
               <h1 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight text-[#1f2421] mb-1">
-                {trialMode ? "Start your free trial" : "Create account"}
+                Create owner account
               </h1>
               <p className="text-xs sm:text-sm font-medium text-[#6c726d] mb-4">
-                {trialMode
-                  ? "Create your account and use every feature free for 7 days, starting the first time you sign in. No payment needed."
-                  : "Register your hall business to join the Chamkani network."}
+                Set up your hall management account on this computer.
               </p>
 
               {signUpError && (
@@ -796,43 +697,6 @@ export default function SlidingAuthCard({ initialMode = "signin" }: SlidingAuthC
           )}
         </div>
       </div>
-
-      {/* Plans Modal ("View plans") */}
-      <Modal
-        isOpen={plansOpen}
-        onClose={() => setPlansOpen(false)}
-        maxWidth={publicPlans.length > 2 ? "max-w-5xl" : publicPlans.length === 2 ? "max-w-3xl" : "max-w-xl"}
-        className="!bg-[#f9fafb]"
-      >
-        <div className="relative space-y-5 sm:p-2">
-          <button
-            type="button"
-            onClick={() => setPlansOpen(false)}
-            aria-label="Close plans"
-            className="absolute -top-1 -right-1 rounded-lg p-1.5 text-[#6b7280] hover:text-[#111827] hover:bg-black/5 cursor-pointer"
-          >
-            <X className="h-5 w-5" />
-          </button>
-          {plansLoading ? (
-            <div className="py-12 flex justify-center">
-              <div className="h-7 w-7 animate-spin rounded-full border-[3px] border-[#1e382b] border-t-transparent" />
-            </div>
-          ) : (
-            <PlanCards plans={publicPlans} onTrial={trialUsed ? undefined : startTrial} />
-          )}
-          {!trialUsed && publicPlans.length === 0 && !plansLoading && (
-            <div className="flex justify-center">
-              <button
-                type="button"
-                onClick={startTrial}
-                className="rounded-full bg-[#1e382b] hover:bg-[#162a20] px-6 py-2.5 text-sm font-semibold text-white cursor-pointer"
-              >
-                Start 7-day free trial
-              </button>
-            </div>
-          )}
-        </div>
-      </Modal>
 
       {/* Forgot Password Modal */}
       <Modal

@@ -10,7 +10,7 @@ frontend/
 ├── src/
 │   ├── app/               # Next.js App Router (pages, layouts, route handlers)
 │   ├── components/        # Reusable UI components (calendar, nav, forms, cards)
-│   ├── lib/               # Server actions, Supabase clients, auth & booking logic
+│   ├── lib/               # API clients, permissions & application helpers
 │   └── middleware.ts      # Auth route guard and session middleware
 ├── .env.example           # Frontend environment variables template
 ├── next.config.ts         # Next.js configuration
@@ -23,11 +23,9 @@ frontend/
 ## Getting Started
 
 1. **Environment Variables**:
-   Create a `.env.local` in `frontend/` (or at the root):
+   Create `.env.local` in `frontend/`:
    ```env
-   NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
-   NEXT_PUBLIC_SUPABASE_ANON_KEY=your-anon-key
-   SUPABASE_SERVICE_ROLE_KEY=your-service-role-key
+   NEXT_PUBLIC_API_URL=http://localhost:5000/api
    ```
 
 2. **Run Development Server**:

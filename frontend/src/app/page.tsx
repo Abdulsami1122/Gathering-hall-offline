@@ -11,9 +11,7 @@ export default function HomePage() {
 
   useEffect(() => {
     if (!isLoading && user) {
-      if (user.role === "SUPER_ADMIN") {
-        router.push("/super-admin");
-      } else if (user.role === "HALL_OWNER") {
+      if (user.role === "HALL_OWNER") {
         router.push("/dashboard");
       }
     }

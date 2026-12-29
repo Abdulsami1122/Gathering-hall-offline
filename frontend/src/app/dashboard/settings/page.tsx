@@ -964,7 +964,7 @@ export default function OwnerSettingsPage() {
               <span>Security Protocols Active</span>
             </div>
             <p className="text-[11px] text-[#7a6f60] leading-relaxed">
-              Your session is protected by encrypted JWT tokens and strict PostgreSQL ownership isolation.
+              Your session is protected by signed JWT tokens, and your records are scoped to your owner account in the local database.
               To change your primary email or master administrative credentials, please coordinate directly with the Super Admin.
             </p>
           </div>

@@ -67,7 +67,7 @@ export function userHasPermission(
   required: StaffPermission | StaffPermission[]
 ): boolean {
   if (!user) return false;
-  if (user.role === "HALL_OWNER" || user.role === "SUPER_ADMIN") {
+  if (user.role === "HALL_OWNER") {
     return true;
   }
   if (user.role !== "STAFF") {
@@ -80,7 +80,6 @@ export function userHasPermission(
 
 export function getFirstAllowedDashboardRoute(user: User | null | undefined): string {
   if (!user) return "/login";
-  if (user.role === "SUPER_ADMIN") return "/super-admin";
   if (user.role === "HALL_OWNER") return "/dashboard";
 
   const routes: { href: string; perms: StaffPermission[] }[] = [

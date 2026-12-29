@@ -5,7 +5,7 @@ import { STAFF_PERMISSIONS } from "../utils/permissions.js";
 
 const router = Router();
 
-router.use(authenticate, requireRole(["SUPER_ADMIN", "HALL_OWNER", "STAFF"]));
+router.use(authenticate, requireRole(["HALL_OWNER", "STAFF"]));
 
 const readCustomerPerms = [
   STAFF_PERMISSIONS.MANAGE_BOOKINGS,

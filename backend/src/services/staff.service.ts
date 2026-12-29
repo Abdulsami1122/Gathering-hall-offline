@@ -1,11 +1,11 @@
 import crypto from "node:crypto";
-import { OwnerStatus, Role } from "@prisma/client";
+import { OwnerStatus, Role } from "../types/prisma.js";
 import { prisma } from "../config/prisma.js";
 import { AuthPayload } from "../types/user.types.js";
-import { settingsService } from "./settings.service.js";
+import { assertPasswordPolicy } from "./password-policy.service.js";
 import { hashPassword } from "../utils/password.js";
 import { getEffectiveOwnerId, sanitizePermissions } from "../utils/permissions.js";
-import { ensureStaffSchema, getUserStaffMeta } from "../utils/staffSchema.js";
+import { getUserStaffMeta } from "../utils/staffSchema.js";
 
 export interface StaffMemberDTO {
   id: string;
@@ -28,10 +28,7 @@ export class StaffService {
       throw new Error("Staff member not found.");
     }
 
-    const [row] = await prisma.$queryRaw<{ deleted: boolean }[]>`
-      SELECT "deletedAt" IS NOT NULL AS deleted FROM "users" WHERE id = ${staffId}
-    `;
-    if (Boolean(row?.deleted) !== inRecycleBin) {
+    if (Boolean(meta.deletedAt) !== inRecycleBin) {
       throw new Error("Staff member not found.");
     }
 
@@ -43,29 +40,27 @@ export class StaffService {
   }
 
   async listStaff(actor: AuthPayload): Promise<StaffMemberDTO[]> {
-    await ensureStaffSchema();
     const ownerId = getEffectiveOwnerId(actor);
 
-    const rows = await prisma.$queryRaw<StaffMemberDTO[]>`
-      SELECT
-        id,
-        name,
-        email,
-        phone,
-        COALESCE("isActive", true) AS "isActive",
-        COALESCE("permissions", ARRAY[]::TEXT[]) AS "permissions",
-        "ownerId",
-        "createdAt",
-        "updatedAt"
-      FROM "users"
-      WHERE COALESCE("isStaff", false) = true
-        AND "ownerId" = ${ownerId}
-        AND "deletedAt" IS NULL
-      ORDER BY "createdAt" DESC
-    `;
+    const rows = await prisma.user.findMany({
+      where: { isStaff: true, ownerId, deletedAt: null },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        phone: true,
+        isActive: true,
+        permissions: true,
+        ownerId: true,
+        createdAt: true,
+        updatedAt: true,
+      },
+      orderBy: { createdAt: "desc" },
+    });
 
     return rows.map((row) => ({
       ...row,
+      ownerId,
       permissions: sanitizePermissions(row.permissions),
     }));
   }
@@ -81,7 +76,6 @@ export class StaffService {
       isActive?: boolean;
     }
   ): Promise<StaffMemberDTO> {
-    await ensureStaffSchema();
     const ownerId = getEffectiveOwnerId(actor);
     const cleanEmail = data.email.toLowerCase().trim();
     const cleanPhone = data.phone?.trim() ? data.phone.trim() : null;
@@ -93,10 +87,10 @@ export class StaffService {
       select: { id: true },
     });
     if (existing) {
-      const [recycled] = await prisma.$queryRaw<{ id: string }[]>`
-        SELECT id FROM "users"
-        WHERE id = ${existing.id} AND "ownerId" = ${ownerId} AND "deletedAt" IS NOT NULL
-      `;
+      const recycled = await prisma.user.findFirst({
+        where: { id: existing.id, ownerId, deletedAt: { not: null } },
+        select: { id: true },
+      });
       throw new Error(
         recycled
           ? "An account with this email address already exists in the Recycle Bin. Restore it from Settings, or delete it permanently first."
@@ -104,31 +98,24 @@ export class StaffService {
       );
     }
 
-    await settingsService.assertPasswordPolicy(data.password);
+    await assertPasswordPolicy(data.password);
     const hashedPassword = await hashPassword(data.password);
     const newId = crypto.randomUUID();
-    const now = new Date();
-
-    await prisma.$executeRaw`
-      INSERT INTO "users" (
-        "id", "name", "email", "phone", "password", "role", "status",
-        "isStaff", "ownerId", "permissions", "isActive", "createdAt", "updatedAt"
-      ) VALUES (
-        ${newId},
-        ${data.name.trim()},
-        ${cleanEmail},
-        ${cleanPhone},
-        ${hashedPassword},
-        ${Role.HALL_OWNER}::"Role",
-        ${OwnerStatus.APPROVED}::"OwnerStatus",
-        true,
-        ${ownerId},
-        ${cleanPermissions}::TEXT[],
-        ${isActive},
-        ${now},
-        ${now}
-      )
-    `;
+    await prisma.user.create({
+      data: {
+        id: newId,
+        name: data.name.trim(),
+        email: cleanEmail,
+        phone: cleanPhone,
+        password: hashedPassword,
+        role: Role.HALL_OWNER,
+        status: OwnerStatus.APPROVED,
+        isStaff: true,
+        ownerId,
+        permissions: cleanPermissions,
+        isActive,
+      },
+    });
 
     await prisma.auditLog.create({
       data: {
@@ -194,18 +181,16 @@ export class StaffService {
       }
     }
 
-    const now = new Date();
-    await prisma.$executeRaw`
-      UPDATE "users"
-      SET
-        "name" = ${nextName},
-        "email" = ${nextEmail},
-        "phone" = ${nextPhone},
-        "permissions" = ${nextPermissions}::TEXT[],
-        "isActive" = ${nextIsActive},
-        "updatedAt" = ${now}
-      WHERE id = ${staffId} AND COALESCE("isStaff", false) = true AND "ownerId" = ${ownerId}
-    `;
+    await prisma.user.update({
+      where: { id: staffId },
+      data: {
+        name: nextName,
+        email: nextEmail,
+        phone: nextPhone,
+        permissions: nextPermissions,
+        isActive: nextIsActive,
+      },
+    });
 
     if (!nextIsActive) {
       await prisma.refreshToken.deleteMany({ where: { userId: staffId } });
@@ -244,15 +229,9 @@ export class StaffService {
 
   async resetPassword(actor: AuthPayload, staffId: string, newPassword: string): Promise<void> {
     const { ownerId } = await this.findScopedStaffOrThrow(staffId, actor);
-    await settingsService.assertPasswordPolicy(newPassword);
+    await assertPasswordPolicy(newPassword);
     const hashed = await hashPassword(newPassword);
-    const now = new Date();
-
-    await prisma.$executeRaw`
-      UPDATE "users"
-      SET "password" = ${hashed}, "updatedAt" = ${now}
-      WHERE id = ${staffId} AND COALESCE("isStaff", false) = true AND "ownerId" = ${ownerId}
-    `;
+    await prisma.user.update({ where: { id: staffId }, data: { password: hashed } });
 
     await prisma.refreshToken.deleteMany({ where: { userId: staffId } });
 
@@ -269,15 +248,16 @@ export class StaffService {
     const { meta } = await this.findScopedStaffOrThrow(staffId, actor);
 
     // Recycle Bin: the account is signed out and cannot log in, but can be restored.
-    // "deletedPrevStatus" remembers whether it was active.
+    // Keep the previous active state so restoring a deleted staff account is reversible.
     await prisma.refreshToken.deleteMany({ where: { userId: staffId } });
-    await prisma.$executeRaw`
-      UPDATE "users"
-      SET "deletedAt" = (NOW() AT TIME ZONE 'UTC'),
-          "deletedPrevStatus" = CASE WHEN COALESCE("isActive", true) THEN 'ACTIVE' ELSE 'INACTIVE' END,
-          "isActive" = false
-      WHERE id = ${staffId}
-    `;
+    await prisma.user.update({
+      where: { id: staffId },
+      data: {
+        deletedAt: new Date(),
+        deletedPrevStatus: meta.isActive ? "ACTIVE" : "INACTIVE",
+        isActive: false,
+      },
+    });
 
     await prisma.auditLog.create({
       data: {
@@ -289,25 +269,24 @@ export class StaffService {
   }
 
   async listDeletedStaff(actor: AuthPayload) {
-    await ensureStaffSchema();
     const ownerId = getEffectiveOwnerId(actor);
-    return prisma.$queryRaw<{ id: string; name: string; email: string; phone: string | null; deletedAt: Date }[]>`
-      SELECT id, name, email, phone, "deletedAt"
-      FROM "users"
-      WHERE COALESCE("isStaff", false) = true AND "ownerId" = ${ownerId} AND "deletedAt" IS NOT NULL
-      ORDER BY "deletedAt" DESC
-    `;
+    return prisma.user.findMany({
+      where: { isStaff: true, ownerId, deletedAt: { not: null } },
+      select: { id: true, name: true, email: true, phone: true, deletedAt: true },
+      orderBy: { deletedAt: "desc" },
+    });
   }
 
   async restoreStaff(actor: AuthPayload, staffId: string): Promise<void> {
     const { meta } = await this.findScopedStaffOrThrow(staffId, actor, true);
-    await prisma.$executeRaw`
-      UPDATE "users"
-      SET "isActive" = (COALESCE("deletedPrevStatus", 'ACTIVE') = 'ACTIVE'),
-          "deletedAt" = NULL,
-          "deletedPrevStatus" = NULL
-      WHERE id = ${staffId}
-    `;
+    await prisma.user.update({
+      where: { id: staffId },
+      data: {
+        isActive: meta.deletedPrevStatus !== "INACTIVE",
+        deletedAt: null,
+        deletedPrevStatus: null,
+      },
+    });
     await prisma.auditLog.create({
       data: { userId: actor.userId, action: "STAFF_RESTORED", details: { staffId, email: meta.email } },
     });

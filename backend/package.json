@@ -2,21 +2,19 @@
   "name": "backend",
   "version": "0.1.0",
   "private": true,
+  "type": "module",
   "scripts": {
     "dev": "tsx watch src/server.ts",
-    "build": "prisma generate && tsc",
-    "start": "tsx src/server.ts",
+    "build": "prisma generate && tsc --noEmit false --outDir dist",
+    "start": "node dist/src/server.js",
     "test": "tsx tests/security-check.ts",
     "prisma:generate": "prisma generate",
-    "prisma:migrate": "prisma migrate dev",
-    "db:migrate": "tsx scripts/migrate.ts",
-    "create-admin": "tsx scripts/create-admin.ts",
-    "seed:admin": "tsx scripts/create-admin.ts"
+    "db:migrate": "prisma db push"
   },
   "dependencies": {
-    "@prisma/client": "^5.22.0",
+    "@prisma/adapter-better-sqlite3": "^7.10.1",
+    "@prisma/client": "^7.10.1",
     "bcryptjs": "^3.0.3",
-    "cloudinary": "^2.9.0",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.6",
     "dotenv": "^18.0.2",
@@ -24,9 +22,6 @@
     "express-rate-limit": "^8.7.5",
     "helmet": "^8.3.0",
     "jsonwebtoken": "^9.0.3",
-    "node-cron": "^3.0.3",
-    "nodemailer": "^10.6.4",
-    "pg": "^8.19.0",
     "zod": "^3.24.1"
   },
   "devDependencies": {
@@ -36,10 +31,7 @@
     "@types/express": "^5.0.6",
     "@types/jsonwebtoken": "^9.0.10",
     "@types/node": "^20",
-    "@types/node-cron": "^3.0.11",
-    "@types/nodemailer": "^8.0.2",
-    "@types/pg": "^8.18.0",
-    "prisma": "^5.22.0",
+    "prisma": "^7.10.1",
     "tsx": "^4.23.15",
     "typescript": "^5"
   }

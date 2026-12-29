@@ -1,7 +1,7 @@
 import { Request, Response, NextFunction } from "express";
 import { bookingService } from "../services/booking.service.js";
 import { apiSuccess, apiError } from "../utils/apiResponse.js";
-import { BookingStatus } from "@prisma/client";
+import { BookingStatus } from "../types/prisma.js";
 
 export class BookingController {
   async create(req: Request, res: Response, next: NextFunction): Promise<void> {

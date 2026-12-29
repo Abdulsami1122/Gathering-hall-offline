@@ -1,8 +1,8 @@
-import { OwnerStatus, Role } from "@prisma/client";
+import { OwnerStatus, Role } from "../../generated/prisma/client.js";
 
 export { Role, OwnerStatus };
 
-export type AppRole = "SUPER_ADMIN" | "HALL_OWNER" | "STAFF";
+export type AppRole = "HALL_OWNER" | "STAFF";
 
 export interface UserDTO {
   id: string;
@@ -17,14 +17,6 @@ export interface UserDTO {
   isActive?: boolean;
   hallId?: string | null;
   hallName?: string | null;
-  /** Free trial / lifetime access. For staff this is their hall owner's access. */
-  trialStartedAt?: Date | null;
-  trialEndsAt?: Date | null;
-  trialStatus?: "NOT_STARTED" | "ACTIVE" | "EXPIRED";
-  trialDaysLeft?: number | null;
-  isLifetimeAccess?: boolean;
-  /** True when the trial expired and no lifetime access: the account is read-only. */
-  accessRestricted?: boolean;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -38,6 +30,4 @@ export interface AuthPayload {
   isStaff?: boolean;
   ownerId?: string | null;
   permissions?: string[];
-  /** Filled by authenticate(): owner (or the staff's owner) is read-only. */
-  accessRestricted?: boolean;
 }

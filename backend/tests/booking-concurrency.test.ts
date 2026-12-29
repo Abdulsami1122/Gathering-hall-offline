@@ -1,7 +1,7 @@
 import "../src/config/env.js"; // load .env.local before Prisma starts
 import { prisma } from "../src/config/prisma.js";
 import { bookingService } from "../src/services/booking.service.js";
-import { Role, OwnerStatus, BookingStatus } from "@prisma/client";
+import { Role, OwnerStatus, BookingStatus } from "../generated/prisma/client.js";
 
 async function runBookingConcurrencyTests() {
   console.log("=== Running Booking Concurrency & Availability Test Suite ===");

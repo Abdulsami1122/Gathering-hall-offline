@@ -1,5 +1,5 @@
 import { prisma } from "../config/prisma.js";
-import { BookingStatus, PaymentStatus, Role, OwnerStatus } from "@prisma/client";
+import { BookingStatus, PaymentStatus } from "../types/prisma.js";
 import { AuthPayload } from "../types/user.types.js";
 import { computeBookingFinancials } from "../utils/financials.js";
 import {
@@ -9,8 +9,7 @@ import {
   karachiEndOfDay,
   karachiStartOfDay,
 } from "../utils/karachiDate.js";
-import { getEffectiveOwnerId, isOwnerOrStaff } from "../utils/permissions.js";
-import { getHiddenOwnerIds } from "../utils/staffSchema.js";
+import { getEffectiveOwnerId } from "../utils/permissions.js";
 import { getEventTypeLabelsByBookingIds } from "../utils/eventTypes.js";
 import { refundService } from "./refund.service.js";
 
@@ -18,7 +17,6 @@ export class ReportService {
   async getOverview(user: AuthPayload, dateRange?: { startDate?: string; endDate?: string }) {
     const karachiNow = getKarachiDateParts();
     const today = karachiNow.dateStr;
-    const currentYear = karachiNow.year;
     const currentMonthPrefix = karachiNow.yearMonth; // "YYYY-MM" in Asia/Karachi
     const hasDateFilter = Boolean(dateRange?.startDate || dateRange?.endDate);
     const eventDateFilter: any = hasDateFilter
@@ -28,106 +26,8 @@ export class ReportService {
         }
       : undefined;
 
-    if (user.role === Role.SUPER_ADMIN) {
-      const staffIds = await getHiddenOwnerIds();
-      const nonStaffOwnerFilter = staffIds.length > 0 ? { id: { notIn: staffIds } } : {};
-      // halls/bookings of owners in the recycle bin are left out of the platform totals
-      const liveHallWhere = staffIds.length > 0 ? { ownerId: { notIn: staffIds } } : {};
-      // SUPER ADMIN GLOBAL OVERVIEW
-      const [
-        totalHalls,
-        approvedHalls,
-        totalOwners,
-        approvedOwners,
-        blockedOwners,
-        totalBookings,
-        confirmedBookings,
-        holdBookings,
-        bookingsThisMonth,
-      ] = await Promise.all([
-        prisma.hall.count({ where: liveHallWhere }),
-        prisma.hall.count({ where: { status: "APPROVED", ...liveHallWhere } }),
-        prisma.user.count({ where: { role: Role.HALL_OWNER, ...nonStaffOwnerFilter } }),
-        prisma.user.count({ where: { role: Role.HALL_OWNER, status: OwnerStatus.APPROVED, ...nonStaffOwnerFilter } }),
-        prisma.user.count({ where: { role: Role.HALL_OWNER, status: OwnerStatus.BLOCKED, ...nonStaffOwnerFilter } }),
-        prisma.booking.count({ where: { isDeleted: false, hall: liveHallWhere } }),
-        prisma.booking.count({ where: { status: BookingStatus.CONFIRMED, isDeleted: false, hall: liveHallWhere } }),
-        prisma.booking.count({ where: { status: BookingStatus.HOLD, isDeleted: false, hall: liveHallWhere } }),
-        prisma.booking.count({ where: { eventDate: { startsWith: currentMonthPrefix }, isDeleted: false, hall: liveHallWhere } }),
-      ]);
-
-      // Financials
-      const allConfirmedBookings = await prisma.booking.findMany({
-        where: { status: BookingStatus.CONFIRMED, isDeleted: false, hall: liveHallWhere },
-        select: {
-          totalAmount: true,
-          advanceAmount: true,
-          waivedAmount: true,
-          remainingAmount: true,
-          commissionAmount: true,
-        },
-      });
-
-      let totalGrossRevenue = 0;
-      let totalWaived = 0;
-      let totalRevenue = 0;
-      let totalAdvance = 0;
-      let totalRemaining = 0;
-      let totalCommission = 0;
-
-      for (const b of allConfirmedBookings) {
-        const gross = Number(b.totalAmount);
-        const waived = Number(b.waivedAmount || 0);
-        totalGrossRevenue += gross;
-        totalWaived += waived;
-        totalRevenue += Math.max(0, gross - waived);
-        totalAdvance += Number(b.advanceAmount);
-        totalRemaining += Number(b.remainingAmount);
-        totalCommission += Number(b.commissionAmount);
-      }
-
-      // Monthly revenue chart (past 6 months)
-      const monthlyChart = await this.getMonthlyRevenueChart();
-
-      // Recent 5 bookings
-      const recentBookings = await prisma.booking.findMany({
-        where: { isDeleted: false, hall: liveHallWhere },
-        take: 5,
-        orderBy: { createdAt: "desc" },
-        include: {
-          hall: { select: { name: true } },
-        },
-      });
-
-      // Recent 5 registered owners
-      const recentOwners = await prisma.user.findMany({
-        where: { role: Role.HALL_OWNER, ...nonStaffOwnerFilter },
-        take: 5,
-        orderBy: { createdAt: "desc" },
-        select: { id: true, name: true, email: true, phone: true, status: true, createdAt: true },
-      });
-
-      return {
-        role: Role.SUPER_ADMIN,
-        totalHalls,
-        approvedHalls,
-        totalOwners,
-        approvedOwners,
-        blockedOwners,
-        totalBookings,
-        confirmedBookings,
-        holdBookings,
-        bookingsThisMonth,
-        totalRevenue,
-        totalAdvanceReceived: totalAdvance,
-        totalRemainingAmount: totalRemaining,
-        totalCommissionEarned: totalCommission,
-        monthlyChart,
-        recentBookings,
-        recentOwners,
-      };
-    } else {
-      // HALL OWNER / AUTHORIZED STAFF DASHBOARD OVERVIEW (Scoped to Owner's Data)
+    {
+      // Hall Owner / authorized Staff dashboard overview (scoped to the owner's data)
       const ownerId = getEffectiveOwnerId(user);
       const baseBookingWhere: any = {
         hall: { ownerId },
@@ -216,7 +116,6 @@ export class ReportService {
       const netIncome = Math.max(0, advanceReceived - totalRefunded);
 
       // Current month's cash income strictly uses actual Payment.paymentDate minus COMPLETED refunds in Asia/Karachi
-      await refundService.ensureRefundSchema();
       const [monthlyPayments, ownerRefundsRes] = await Promise.all([
         prisma.payment.findMany({
           where: {
@@ -367,7 +266,7 @@ export class ReportService {
         bookings: mappedCreatedBookings,
       };
 
-      const monthlyChart = await this.getMonthlyRevenueChart(ownerId, dateRange);
+      const monthlyChart = await this.getMonthlyRevenueChart(user, dateRange);
 
       const recentBookings = await prisma.booking.findMany({
         where: baseBookingWhere,
@@ -412,7 +311,7 @@ export class ReportService {
       }));
 
       return {
-        role: Role.HALL_OWNER,
+        role: "HALL_OWNER",
         myHallsCount,
         totalBookings,
         confirmedBookings,
@@ -438,9 +337,10 @@ export class ReportService {
   }
 
   async getMonthlyRevenueChart(
-    ownerId?: string,
+    user: AuthPayload,
     dateRange?: { startDate?: string; endDate?: string }
   ) {
+    const ownerId = getEffectiveOwnerId(user);
     const months: { label: string; displayLabel: string; yearMonth: string; isSelected: boolean }[] = [];
     const anchorInput = dateRange?.endDate || dateRange?.startDate;
     let anchorYear: number;
@@ -476,13 +376,12 @@ export class ReportService {
     }
 
     // Monthly income charts calculate ACTUAL received payments minus COMPLETED refunds (by date in Asia/Karachi)
-    await refundService.ensureRefundSchema();
     const paymentWhere: any = {
       status: PaymentStatus.COMPLETED,
       booking: {
         isDeleted: false,
         status: { in: [BookingStatus.CONFIRMED, BookingStatus.HOLD, BookingStatus.CANCELLED] },
-        ...(ownerId ? { hall: { ownerId } } : {}),
+        hall: { ownerId },
       },
     };
 
@@ -495,16 +394,7 @@ export class ReportService {
           paymentDate: true,
         },
       }),
-      refundService.getAllRefunds(
-        {},
-        {
-          userId: ownerId || "ADMIN",
-          role: ownerId ? Role.HALL_OWNER : Role.SUPER_ADMIN,
-          status: OwnerStatus.APPROVED,
-          email: "",
-          name: "",
-        }
-      ),
+      refundService.getAllRefunds({}, user),
     ]);
 
     const onlyCompletedRefunds = (completedRefunds?.refunds || []).filter(
@@ -539,103 +429,8 @@ export class ReportService {
     });
   }
 
-  async getCommissionReports() {
-    const confirmedBookings = await prisma.booking.findMany({
-      where: { status: BookingStatus.CONFIRMED, isDeleted: false },
-      include: {
-        hall: {
-          select: {
-            id: true,
-            name: true,
-            owner: { select: { id: true, name: true, email: true } },
-          },
-        },
-      },
-    });
-
-    let totalCommission = 0;
-    let thisMonthCommission = 0;
-    const karachiNow = getKarachiDateParts();
-    const currentMonth = karachiNow.month;
-    const currentYear = karachiNow.year;
-
-    const hallCommissionMap: Record<
-      string,
-      {
-        hallId: string;
-        hallName: string;
-        ownerName: string;
-        confirmedBookings: number;
-        totalRevenue: number;
-        commissionEarned: number;
-        totalCommission: number;
-        bookingsCount: number;
-      }
-    > = {};
-
-    const ownerCommissionMap: Record<
-      string,
-      { ownerName: string; email: string; totalCommission: number; bookingsCount: number }
-    > = {};
-
-    for (const b of confirmedBookings) {
-      const comm = Number(b.commissionAmount);
-      const rev = Number(b.totalAmount);
-      totalCommission += comm;
-
-      const bParts = getKarachiDateParts(new Date(b.createdAt));
-      if (bParts.year === currentYear && bParts.month === currentMonth) {
-        thisMonthCommission += comm;
-      }
-
-      // By Hall
-      const hallId = b.hall.id;
-      if (!hallCommissionMap[hallId]) {
-        hallCommissionMap[hallId] = {
-          hallId,
-          hallName: b.hall.name,
-          ownerName: b.hall.owner.name,
-          confirmedBookings: 0,
-          totalRevenue: 0,
-          commissionEarned: 0,
-          totalCommission: 0,
-          bookingsCount: 0,
-        };
-      }
-      hallCommissionMap[hallId].commissionEarned += comm;
-      hallCommissionMap[hallId].totalCommission += comm;
-      hallCommissionMap[hallId].totalRevenue += rev;
-      hallCommissionMap[hallId].confirmedBookings += 1;
-      hallCommissionMap[hallId].bookingsCount += 1;
-
-      // By Owner
-      const ownerId = b.hall.owner.id;
-      if (!ownerCommissionMap[ownerId]) {
-        ownerCommissionMap[ownerId] = {
-          ownerName: b.hall.owner.name,
-          email: b.hall.owner.email,
-          totalCommission: 0,
-          bookingsCount: 0,
-        };
-      }
-      ownerCommissionMap[ownerId].totalCommission += comm;
-      ownerCommissionMap[ownerId].bookingsCount += 1;
-    }
-
-    return {
-      totalCommissionAllTime: totalCommission,
-      totalCommissionEarned: totalCommission,
-      thisMonthCommission,
-      byHall: Object.values(hallCommissionMap),
-      byOwner: Object.values(ownerCommissionMap),
-    };
-  }
-
   async getHallIncomeReport(user: AuthPayload, dateRange?: { startDate?: string; endDate?: string }) {
-    const where: any = {};
-    if (isOwnerOrStaff(user)) {
-      where.ownerId = getEffectiveOwnerId(user);
-    }
+    const where: any = { ownerId: getEffectiveOwnerId(user) };
 
     const bookingWhere: any = {
       status: { in: [BookingStatus.CONFIRMED, BookingStatus.HOLD, BookingStatus.CANCELLED] },
@@ -719,8 +514,7 @@ export class ReportService {
    * and completed Refund.refundDate in Asia/Karachi timezone.
    */
   async getPaymentDateSummaries(user: AuthPayload) {
-    await refundService.ensureRefundSchema();
-    const ownerFilter = isOwnerOrStaff(user) ? { hall: { ownerId: getEffectiveOwnerId(user) } } : {};
+    const ownerFilter = { hall: { ownerId: getEffectiveOwnerId(user) } };
 
     const [payments, refundsRes] = await Promise.all([
       prisma.payment.findMany({

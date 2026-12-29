@@ -1,5 +1,5 @@
 import { prisma } from "../config/prisma.js";
-import { HallStatus, Role, Prisma } from "@prisma/client";
+import { HallStatus, Prisma } from "../types/prisma.js";
 import { AuthPayload } from "../types/user.types.js";
 import { getEffectiveOwnerId, isOwnerOrStaff } from "../utils/permissions.js";
 
@@ -20,31 +20,12 @@ export class HallService {
     },
     user: AuthPayload
   ) {
-    let targetOwnerId: string;
-
-    if (user.role === Role.SUPER_ADMIN) {
-      if (!data.ownerId) {
-        throw new Error("Super Admin must assign the hall to an owner (ownerId is required).");
-      }
-      const ownerExists = await prisma.user.findFirst({
-        where: { id: data.ownerId, role: Role.HALL_OWNER },
-      });
-      if (!ownerExists) {
-        throw new Error("Selected Hall Owner does not exist.");
-      }
-      targetOwnerId = data.ownerId;
-    } else {
-      // Hall Owner / authorized Staff resolves to owner's single hall
-      targetOwnerId = getEffectiveOwnerId(user);
-
-      // STRICT SINGLE HALL ENFORCEMENT:
-      // If the owner already has a hall, update their existing single hall instead of creating a second one
-      const existing = await prisma.hall.findFirst({
-        where: { ownerId: targetOwnerId },
-      });
-      if (existing) {
-        return this.updateHall(existing.id, data, user);
-      }
+    const targetOwnerId = getEffectiveOwnerId(user);
+    const existing = await prisma.hall.findFirst({
+      where: { ownerId: targetOwnerId },
+    });
+    if (existing) {
+      return this.updateHall(existing.id, data, user);
     }
 
     // Owners create halls directly in APPROVED status without admin gate
@@ -112,16 +93,16 @@ export class HallService {
     }
 
     if (params.city) {
-      where.city = { contains: params.city.trim(), mode: "insensitive" };
+      where.city = { contains: params.city.trim() };
     }
 
     if (params.search) {
       const q = params.search.trim();
       where.OR = [
-        { name: { contains: q, mode: "insensitive" } },
-        { area: { contains: q, mode: "insensitive" } },
-        { city: { contains: q, mode: "insensitive" } },
-        { address: { contains: q, mode: "insensitive" } },
+        { name: { contains: q } },
+        { area: { contains: q } },
+        { city: { contains: q } },
+        { address: { contains: q } },
       ];
     }
 
@@ -218,10 +199,6 @@ export class HallService {
       description: data.description,
       images: data.images,
     };
-
-    if (user.role === Role.SUPER_ADMIN && data.ownerId) {
-      updateData.owner = { connect: { id: data.ownerId } };
-    }
 
     const updated = await prisma.hall.update({
       where: { id },

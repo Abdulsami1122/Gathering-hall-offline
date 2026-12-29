@@ -2,9 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ChevronDown, HelpCircle, LogOut, Mail, MessageCircle, Phone, User as UserIcon } from "lucide-react";
-import { useQuery } from "@tanstack/react-query";
-import { settingsApi, PublicSupportSettings } from "@/services/api/settings.api";
+import { ChevronDown, HelpCircle, LogOut, User as UserIcon } from "lucide-react";
 
 interface UserMenuProps {
   name?: string | null;
@@ -12,7 +10,7 @@ interface UserMenuProps {
   roleLabel: string;
   profileHref: string;
   onLogout: () => void;
-  /** Owners and staff can look up how to reach the Super Admin. */
+  /** Show local help text in the account menu. */
   showHelp?: boolean;
 }
 
@@ -20,48 +18,11 @@ const ITEM =
   "w-full flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-[#1f2421] hover:bg-[#f0eae1] transition cursor-pointer";
 
 function SupportContacts() {
-  const { data, isLoading } = useQuery<PublicSupportSettings | undefined>({
-    queryKey: ["public-support-settings"],
-    queryFn: async () => ((await settingsApi.getPublicSupport()) as { support: PublicSupportSettings }).support,
-    // Ask again each time help is opened, so the Super Admin's latest numbers show
-    staleTime: 0,
-    refetchOnMount: "always",
-  });
-
-  let whatsapp = (data?.supportWhatsApp || "").replace(/\D/g, "");
-  if (whatsapp.startsWith("00")) whatsapp = whatsapp.slice(2);
-  else if (whatsapp.startsWith("0")) whatsapp = `92${whatsapp.slice(1)}`;
-
-  const contacts = [
-    data?.supportWhatsApp && { icon: MessageCircle, label: "WhatsApp", value: data.supportWhatsApp, href: `https://wa.me/${whatsapp}` },
-    data?.supportPhone && { icon: Phone, label: "Call", value: data.supportPhone, href: `tel:${data.supportPhone.replace(/\s/g, "")}` },
-    data?.supportEmail && { icon: Mail, label: "Email", value: data.supportEmail, href: `mailto:${data.supportEmail}` },
-  ].filter(Boolean) as { icon: typeof Mail; label: string; value: string; href: string }[];
-
   return (
     <div className="mx-1 mb-1 rounded-lg border border-[#e5ded4] bg-white p-2">
-      <p className="px-1 pb-1 text-[10px] font-bold uppercase tracking-wider text-[#7a6f60]">Super Admin support</p>
-      {isLoading ? (
-        <p className="px-1 py-1 text-xs text-[#7a6f60]">Loading…</p>
-      ) : contacts.length === 0 ? (
-        <p className="px-1 py-1 text-xs text-[#7a6f60]">No support contact has been added yet.</p>
-      ) : (
-        contacts.map(({ icon: Icon, label, value, href }) => (
-          <a
-            key={label}
-            href={href}
-            target={label === "WhatsApp" ? "_blank" : undefined}
-            rel="noopener noreferrer"
-            className="flex items-center gap-2 rounded-md px-1 py-1.5 text-xs hover:bg-[#f0eae1]"
-          >
-            <Icon className="h-3.5 w-3.5 shrink-0 text-[#1e382b]" />
-            <span className="min-w-0">
-              <span className="block text-[10px] text-[#7a6f60] leading-tight">{label}</span>
-              <span className="block truncate font-semibold text-[#1f2421] leading-tight">{value}</span>
-            </span>
-          </a>
-        ))
-      )}
+      <p className="px-1 py-1 text-xs text-[#7a6f60]">
+        This app works offline on this computer. Contact the person who installed it for technical help.
+      </p>
     </div>
   );
 }

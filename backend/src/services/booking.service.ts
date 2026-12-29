@@ -1,5 +1,5 @@
 import { prisma } from "../config/prisma.js";
-import { BookingStatus, PaymentMethod, PaymentStatus, Prisma, HallStatus } from "@prisma/client";
+import { BookingStatus, PaymentMethod, PaymentStatus, Prisma, HallStatus } from "../types/prisma.js";
 import { AuthPayload } from "../types/user.types.js";
 import { computeBookingFinancials, canDeleteBooking } from "../utils/financials.js";
 import { refundService } from "./refund.service.js";
@@ -99,10 +99,8 @@ export class BookingService {
     // confirms it or cancels it manually.
     const bookingStatus = data.status === "CONFIRMED" ? BookingStatus.CONFIRMED : BookingStatus.HOLD;
 
-    // Fetch current global commission setting
-    const commissionSetting = await prisma.commissionSetting.findFirst();
-    const commissionRate = commissionSetting ? Number(commissionSetting.rate) : 5.0;
-    const commissionAmount = (total * commissionRate) / 100;
+    const commissionRate = 0;
+    const commissionAmount = 0;
 
     // Run concurrency-safe transaction with Double-Booking Verification for this session
     const booking = await prisma.$transaction(async (tx) => {
@@ -336,13 +334,13 @@ export class BookingService {
     if (params.search) {
       const q = params.search.trim();
       where.OR = [
-        { customerName: { contains: q, mode: "insensitive" } },
-        { customerPhone: { contains: q, mode: "insensitive" } },
-        { bookingNumber: { contains: q, mode: "insensitive" } },
-        { eventDate: { contains: q, mode: "insensitive" } },
-        { hall: { name: { contains: q, mode: "insensitive" } } },
-        { customer: { name: { contains: q, mode: "insensitive" } } },
-        { customer: { phone: { contains: q, mode: "insensitive" } } },
+        { customerName: { contains: q } },
+        { customerPhone: { contains: q } },
+        { bookingNumber: { contains: q } },
+        { eventDate: { contains: q } },
+        { hall: { name: { contains: q } } },
+        { customer: { name: { contains: q } } },
+        { customer: { phone: { contains: q } } },
       ];
     }
 
@@ -377,9 +375,9 @@ export class BookingService {
       if (params.search) {
         const q = params.search.trim();
         bw.OR = [
-          { reason: { contains: q, mode: "insensitive" } },
-          { date: { contains: q, mode: "insensitive" } },
-          { hall: { name: { contains: q, mode: "insensitive" } } },
+          { reason: { contains: q } },
+          { date: { contains: q } },
+          { hall: { name: { contains: q } } },
         ];
       }
       return bw;
@@ -1090,7 +1088,6 @@ export class BookingService {
       }
     }
 
-    await refundService.ensureRefundSchema();
 
     await prisma.$transaction(async (tx) => {
       await tx.booking.update({
@@ -1098,15 +1095,10 @@ export class BookingService {
         data: {
           status: BookingStatus.CANCELLED,
           holdExpiresAt: null,
+          cancellationReason: reason,
+          cancelledAt: new Date(),
         },
       });
-
-      await tx.$executeRaw`
-        UPDATE "bookings"
-        SET "cancellationReason" = ${reason},
-            "cancelledAt" = NOW()
-        WHERE "id" = ${id}
-      `;
 
       await tx.bookingHistory.create({
         data: {

@@ -17,12 +17,12 @@ const router = Router();
 router.get(
   "/availability",
   authenticate,
-  requireRole(["SUPER_ADMIN", "HALL_OWNER", "STAFF"]),
+  requireRole(["HALL_OWNER", "STAFF"]),
   requirePermission([STAFF_PERMISSIONS.MANAGE_CALENDAR, STAFF_PERMISSIONS.MANAGE_BOOKINGS]),
   (req, res, next) => bookingController.getAvailability(req, res, next)
 );
 
-router.use(authenticate, requireRole(["SUPER_ADMIN", "HALL_OWNER", "STAFF"]));
+router.use(authenticate, requireRole(["HALL_OWNER", "STAFF"]));
 
 router.post(
   "/",

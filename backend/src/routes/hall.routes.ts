@@ -11,7 +11,7 @@ router.use(authenticate);
 
 router.post(
   "/",
-  requireRole(["SUPER_ADMIN", "HALL_OWNER", "STAFF"]),
+  requireRole(["HALL_OWNER", "STAFF"]),
   requirePermission(STAFF_PERMISSIONS.MANAGE_HALL_SETTINGS),
   validate(createHallSchema),
   (req, res, next) => hallController.create(req, res, next)
@@ -19,19 +19,19 @@ router.post(
 
 router.get(
   "/",
-  requireRole(["SUPER_ADMIN", "HALL_OWNER", "STAFF"]),
+  requireRole(["HALL_OWNER", "STAFF"]),
   (req, res, next) => hallController.getAll(req, res, next)
 );
 
 router.get(
   "/:id",
-  requireRole(["SUPER_ADMIN", "HALL_OWNER", "STAFF"]),
+  requireRole(["HALL_OWNER", "STAFF"]),
   (req, res, next) => hallController.getById(req, res, next)
 );
 
 router.put(
   "/:id",
-  requireRole(["SUPER_ADMIN", "HALL_OWNER", "STAFF"]),
+  requireRole(["HALL_OWNER", "STAFF"]),
   requirePermission(STAFF_PERMISSIONS.MANAGE_HALL_SETTINGS),
   validate(updateHallSchema),
   (req, res, next) => hallController.update(req, res, next)
@@ -39,14 +39,13 @@ router.put(
 
 router.delete(
   "/:id",
-  requireRole(["SUPER_ADMIN", "HALL_OWNER"]),
+  requireRole(["HALL_OWNER"]),
   (req, res, next) => hallController.delete(req, res, next)
 );
 
-// Super Admin, Hall Owner, or authorized Staff can update hall status (Enable / Disable)
 router.patch(
   "/:id/status",
-  requireRole(["SUPER_ADMIN", "HALL_OWNER", "STAFF"]),
+  requireRole(["HALL_OWNER", "STAFF"]),
   requirePermission(STAFF_PERMISSIONS.MANAGE_HALL_SETTINGS),
   validate(updateHallStatusSchema),
   (req, res, next) => hallController.updateStatus(req, res, next)

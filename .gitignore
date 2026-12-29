@@ -35,3 +35,7 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 .vercel/
+/backend/generated/
+/backend/prisma/*.db
+/backend/prisma/*.db-journal
+/release/

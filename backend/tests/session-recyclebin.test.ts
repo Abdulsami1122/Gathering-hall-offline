@@ -9,7 +9,7 @@ import "../src/config/env.js";
 import { prisma } from "../src/config/prisma.js";
 
 const BASE = process.env.TEST_BASE_URL || "http://localhost:5055/api";
-if (!/@(localhost|127\.0\.0\.1)[:/]/.test(process.env.DATABASE_URL || "")) {
+if (!(process.env.DATABASE_URL || "").startsWith("file:")) {
   throw new Error("Refusing to run: DATABASE_URL is not a local database.");
 }
 

@@ -1,28 +1,27 @@
 # Chamkani Gathering Hall
 
-A hall booking and event management platform built with Next.js 16, Supabase, and Tailwind CSS.
+A hall booking and event management platform built with Next.js 16, Express, Prisma, SQLite, Electron, and Tailwind CSS.
 
 ## Project Structure
 
 The project is cleanly split into two dedicated directories:
 
 ```
-Gathering-Hall/
+Gathering-Hall-offline/
 ├── frontend/             # Next.js 16 web application, UI components, and pages
 │   ├── public/           # Static public assets
 │   ├── src/
 │   │   ├── app/          # App Router pages and layouts
 │   │   ├── components/   # UI components
-│   │   ├── lib/          # Server actions, Supabase clients & business logic
+│   │   ├── lib/          # API clients, permissions & application helpers
 │   │   └── middleware.ts # Route guard middleware
 │   ├── package.json      # Frontend package configuration
 │   └── README.md         # Frontend documentation
 │
-├── backend/              # Backend API server & Supabase database management
+├── backend/              # Express API and local SQLite database
 │   ├── src/
 │   │   └── server.ts     # Backend HTTP API server (Port 5000)
-│   ├── scripts/          # Admin initialization and backend scripts
-│   ├── supabase/         # PostgreSQL schema (schema.sql), RLS rules, and triggers
+│   ├── prisma/           # SQLite schema and local database
 │   ├── package.json      # Backend package configuration
 │   └── README.md         # Backend server and setup documentation
 │
@@ -32,26 +31,12 @@ Gathering-Hall/
 
 ## Quick Start
 
-### 1. Database Setup
-Follow the instructions in [`backend/README.md`](./backend/README.md) to apply `backend/supabase/schema.sql` to your Supabase project.
-
-### 2. Configure Environment Variables
-Copy `.env.example` to `.env.local` at the root (or in `frontend/` and `backend/`):
+### 1. Initialize the local database
 ```bash
-cp .env.example .env.local
-```
-Fill in your Supabase credentials:
-* `NEXT_PUBLIC_SUPABASE_URL`
-* `NEXT_PUBLIC_SUPABASE_ANON_KEY`
-* `SUPABASE_SERVICE_ROLE_KEY`
-
-### 3. Bootstrap Admin User
-Create the initial administrator account:
-```bash
-npm run create-admin -- --email admin@hall.com --name "Hall Manager" --password "your-strong-password"
+npm run db:migrate
 ```
 
-### 4. Running the Applications
+### 2. Running the Applications
 
 #### Running from Root:
 ```bash

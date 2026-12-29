@@ -70,8 +70,6 @@ interface AuthContextType {
   login: (credentials: { email: string; password: string }) => Promise<User>;
   logout: () => Promise<void>;
   refreshUser: () => Promise<void>;
-  /** Free trial expired (and no lifetime access): owner and staff can view but not change data. */
-  isReadOnly: boolean;
   hasPermission: (required: StaffPermission | StaffPermission[]) => boolean;
   brandSettings: BrandSettings;
   updateBrandSettings: (settings: Partial<BrandSettings>) => void;
@@ -260,7 +258,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       syncSettingsForUser(null);
       setUser(null);
       const path = window.location.pathname;
-      if (path.startsWith("/dashboard") || path.startsWith("/super-admin")) {
+      if (path.startsWith("/dashboard")) {
         router.replace("/login");
       }
     };
@@ -313,7 +311,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         login,
         logout,
         refreshUser,
-        isReadOnly: Boolean(user && user.role !== "SUPER_ADMIN" && user.accessRestricted),
         hasPermission,
         brandSettings,
         updateBrandSettings,

@@ -47,7 +47,7 @@ export function hasPermission(
   required: StaffPermission | StaffPermission[]
 ): boolean {
   if (!user) return false;
-  if (user.role === "SUPER_ADMIN" || user.role === "HALL_OWNER") {
+  if (user.role === "HALL_OWNER") {
     return true;
   }
   if (user.role !== "STAFF") {
