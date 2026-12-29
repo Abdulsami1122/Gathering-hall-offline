@@ -4,8 +4,8 @@ import { QueryProvider } from "@/providers/query-provider";
 import { AuthProvider } from "@/context/auth-context";
 
 export const metadata: Metadata = {
-  title: "Chamkani Gathering Hall — Management System",
-  description: "Production Gathering Hall Management System with Super Admin & Hall Owner Dashboards",
+  title: "Gathering Hall Management System",
+  description: "Offline hall booking and management for owners and staff.",
   manifest: "/manifest.json",
   icons: {
     icon: [

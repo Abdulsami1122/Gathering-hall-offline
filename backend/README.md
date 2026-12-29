@@ -6,13 +6,13 @@ This directory contains the local SQLite database, Prisma schema, and Express AP
 
 ## 1. Database Setup
 
-The SQLite database is created and updated from the Prisma schema:
+For development, create or update the SQLite database from the Prisma schema:
 
 ```bash
 npm run db:migrate
 ```
 
-The database file is `backend/prisma/local.db`.
+The standalone backend uses `backend/prisma/local.db` by default. When it exists and matches the current Prisma schema, the Windows desktop build makes a consistent SQLite snapshot with its data for first launch. Electron runs then use a database in `%APPDATA%\chamkani-gathering-hall-root`, so desktop data persists across app updates and is not stored under Program Files. Existing databases are never replaced during upgrades or reinstalls. Back up that whole folder to preserve both the database and JWT secrets.
 
 ---
 
@@ -45,6 +45,4 @@ The backend server runs on **`http://localhost:5000`** with the following endpoi
 
 ## 4. Environment Variables (`.env`)
 
-The `.env` and `.env.local` files in `backend/` are pre-configured:
-* **Database**: `DATABASE_URL="file:./prisma/local.db"`
-* **JWT Secrets**: Set strong local values in `.env.local`.
+Copy `.env.example` to `.env.local` and set two distinct JWT secrets. Generate each using the Node command shown in the example. The backend refuses to start if either secret is missing or shorter than 64 characters. Packaged desktop installs generate and retain their own secrets automatically.

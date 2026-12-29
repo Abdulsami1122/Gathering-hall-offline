@@ -2,8 +2,8 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Chamkani Gathering Hall",
-    short_name: "Chamkani Hall",
+    name: "Gathering Hall Management System",
+    short_name: "Gathering Hall",
     description: "Private marriage hall booking management system",
     start_url: "/",
     display: "standalone",

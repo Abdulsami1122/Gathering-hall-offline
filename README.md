@@ -36,10 +36,21 @@ Gathering-Hall-offline/
 npm run db:migrate
 ```
 
-### 2. Running the Applications
+### 2. Build the Windows desktop installer
+```bash
+npm run desktop:build
+```
+The installer is written to `release/`. Electron desktop runs store SQLite data and generated JWT secrets in the current Windows user's app-data directory; the installed app does not write to Program Files.
+On Windows, back up `%APPDATA%\chamkani-gathering-hall-root` to preserve the installed app's database and secrets.
+When `backend/prisma/local.db` exists, the installer includes a validated SQLite snapshot of its data for first launch. Existing app-data databases are left untouched by upgrades and reinstalls.
+
+### 3. Running the Applications
 
 #### Running from Root:
 ```bash
+# Start the packaged-style desktop app in development
+npm run desktop:dev
+
 # Start Frontend (http://localhost:3000)
 npm run dev
 

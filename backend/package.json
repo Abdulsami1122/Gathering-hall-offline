@@ -9,7 +9,8 @@
     "start": "node dist/src/server.js",
     "test": "tsx tests/security-check.ts",
     "prisma:generate": "prisma generate",
-    "db:migrate": "prisma db push"
+    "db:migrate": "prisma db push",
+    "db:desktop-seed": "node scripts/prepare-desktop-db.mjs"
   },
   "dependencies": {
     "@prisma/adapter-better-sqlite3": "^7.10.1",
