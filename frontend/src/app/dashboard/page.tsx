@@ -19,7 +19,7 @@ import {
 import { AlertCircle, Plus, ArrowUpRight, Sparkles } from "lucide-react";
 
 export default function OwnerOverviewPage() {
-  const { user, hasPermission, brandSettings } = useAuth();
+  const { hasPermission, brandSettings } = useAuth();
   const canAccessDashboard = hasPermission(STAFF_PERMISSIONS.DASHBOARD_ACCESS);
   const canManageBookings = hasPermission(STAFF_PERMISSIONS.MANAGE_BOOKINGS);
   const [todayStr, setTodayStr] = useState<string>(() => getKarachiToday());
@@ -222,7 +222,7 @@ export default function OwnerOverviewPage() {
             {formatKarachiHeaderDate()}
           </p>
           <h1 className="font-serif text-2xl sm:text-3xl text-[#1f2421] tracking-tight mt-0.5 font-normal leading-tight">
-            Welcome back, {user?.name || "Faraz"}
+            Welcome
           </h1>
           <p className="text-xs text-[#7a6f60] font-normal mt-0.5">
             {hasDateFilter

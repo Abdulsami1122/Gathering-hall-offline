@@ -185,19 +185,6 @@ export default function SlidingAuthCard({ initialMode = "signin" }: SlidingAuthC
                 isSignUp ? "md:pr-16 lg:pr-20 md:pl-10 lg:pl-14" : "md:pl-16 lg:pl-20 md:pr-10 lg:pr-14"
               }`}
             >
-              {/* Top Subtitle */}
-              <div className="flex items-center gap-3">
-                <div className="flex items-center gap-2.5">
-                  <span className="text-xs font-bold uppercase tracking-[0.3em] text-amber-400 drop-shadow-[0_1px_4px_rgba(0,0,0,0.9)]">
-                    CHAMKANI
-                  </span>
-                  <span className="h-1.5 w-1.5 rounded-full bg-amber-400 shadow-[0_0_8px_#f59e0b]" />
-                  <span className="text-xs uppercase tracking-[0.2em] text-amber-200/90 font-semibold drop-shadow-[0_1px_4px_rgba(0,0,0,0.9)]">
-                    PORTAL
-                  </span>
-                </div>
-              </div>
-
               {/* Center Headlines */}
               <div className="space-y-4 my-auto drop-shadow-[0_2px_14px_rgba(0,0,0,0.95)] max-w-lg">
                 {isSignUp ? (
@@ -305,17 +292,6 @@ export default function SlidingAuthCard({ initialMode = "signin" }: SlidingAuthC
 
         {/* Banner Content */}
         <div className="relative z-10 w-full h-full p-5 flex flex-col justify-between text-center">
-          {/* Top Subtitle */}
-          <div className="flex items-center justify-center gap-2">
-            <span className="text-[10px] font-bold uppercase tracking-[0.3em] text-amber-400 drop-shadow">
-              CHAMKANI
-            </span>
-            <span className="h-1 w-1 rounded-full bg-amber-400" />
-            <span className="text-[10px] uppercase tracking-[0.2em] text-amber-200/90 font-semibold drop-shadow">
-              PORTAL
-            </span>
-          </div>
-
           {/* Headline */}
           <div className="my-auto drop-shadow-[0_2px_10px_rgba(0,0,0,0.9)]">
             {isSignUp ? (
@@ -484,7 +460,6 @@ export default function SlidingAuthCard({ initialMode = "signin" }: SlidingAuthC
           {/* Toggle Link to Sign Up */}
           <div className="mt-5 text-center pt-3.5 border-t border-[#e5ded4]">
             <p className="text-xs sm:text-sm font-medium text-[#6c726d]">
-              New to CHAMKANI?{" "}
               <button
                 type="button"
                 onClick={() => {
