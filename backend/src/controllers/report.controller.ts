@@ -28,7 +28,7 @@ export class ReportController {
       const endDate = req.query.endDate as string | undefined;
       const [data, summaries, monthlyChart] = await Promise.all([
         reportService.getHallIncomeReport(req.user, { startDate, endDate }),
-        reportService.getPaymentDateSummaries(req.user),
+        reportService.getPaymentDateSummaries(req.user, { startDate, endDate }),
         reportService.getMonthlyRevenueChart(req.user, { startDate, endDate }),
       ]);
       apiSuccess(res, {

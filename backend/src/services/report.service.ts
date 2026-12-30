@@ -384,6 +384,18 @@ export class ReportService {
         hall: { ownerId },
       },
     };
+    const paymentDateFilter: any = {};
+    if (dateRange?.startDate) {
+      const start = karachiStartOfDay(dateRange.startDate);
+      if (start) paymentDateFilter.gte = start;
+    }
+    if (dateRange?.endDate) {
+      const end = karachiEndOfDay(dateRange.endDate);
+      if (end) paymentDateFilter.lte = end;
+    }
+    if (Object.keys(paymentDateFilter).length > 0) {
+      paymentWhere.paymentDate = paymentDateFilter;
+    }
 
     const [payments, completedRefunds] = await Promise.all([
       prisma.payment.findMany({
@@ -394,7 +406,7 @@ export class ReportService {
           paymentDate: true,
         },
       }),
-      refundService.getAllRefunds({}, user),
+      refundService.getAllRefunds(dateRange || {}, user),
     ]);
 
     const onlyCompletedRefunds = (completedRefunds?.refunds || []).filter(
@@ -513,12 +525,25 @@ export class ReportService {
    * Monthly & Yearly Cashflow Reports strictly calculated by actual Payment.paymentDate
    * and completed Refund.refundDate in Asia/Karachi timezone.
    */
-  async getPaymentDateSummaries(user: AuthPayload) {
+  async getPaymentDateSummaries(
+    user: AuthPayload,
+    dateRange?: { startDate?: string; endDate?: string }
+  ) {
     const ownerFilter = { hall: { ownerId: getEffectiveOwnerId(user) } };
+    const paymentDateFilter: any = {};
+    if (dateRange?.startDate) {
+      const start = karachiStartOfDay(dateRange.startDate);
+      if (start) paymentDateFilter.gte = start;
+    }
+    if (dateRange?.endDate) {
+      const end = karachiEndOfDay(dateRange.endDate);
+      if (end) paymentDateFilter.lte = end;
+    }
 
     const [payments, refundsRes] = await Promise.all([
       prisma.payment.findMany({
         where: {
+          ...(Object.keys(paymentDateFilter).length ? { paymentDate: paymentDateFilter } : {}),
           status: PaymentStatus.COMPLETED,
           booking: {
             isDeleted: false,
@@ -528,7 +553,7 @@ export class ReportService {
         },
         select: { amount: true, paymentDate: true },
       }),
-      refundService.getAllRefunds({}, user),
+      refundService.getAllRefunds(dateRange || {}, user),
     ]);
 
     const completedRefunds = (refundsRes?.refunds || []).filter((r) => r.status === "COMPLETED");
