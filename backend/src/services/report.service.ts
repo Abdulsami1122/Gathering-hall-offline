@@ -15,6 +15,11 @@ import { refundService } from "./refund.service.js";
 
 type ReportDateRange = { startDate?: string; endDate?: string };
 
+type PaymentDateActivity = {
+  payments: { bookingId: string; hallId: string; amount: number; paymentDate: Date }[];
+  refunds: { hallId: string; amount: number; refundDate: Date }[];
+};
+
 function getReportDateTimeFilter(dateRange?: ReportDateRange): { gte?: Date; lte?: Date } {
   const start = dateRange?.startDate ? karachiStartOfDay(dateRange.startDate) : undefined;
   const end = dateRange?.endDate ? karachiEndOfDay(dateRange.endDate) : undefined;
@@ -25,6 +30,66 @@ function getReportDateTimeFilter(dateRange?: ReportDateRange): { gte?: Date; lte
 }
 
 export class ReportService {
+  async getPaymentDateActivity(
+    user: AuthPayload,
+    dateRange?: ReportDateRange
+  ): Promise<PaymentDateActivity> {
+    const ownerId = getEffectiveOwnerId(user);
+    const paymentDateFilter = getReportDateTimeFilter(dateRange);
+    const transactionDateFilter = Object.keys(paymentDateFilter).length
+      ? paymentDateFilter
+      : undefined;
+
+    const [payments, refunds] = await Promise.all([
+      prisma.payment.findMany({
+        where: {
+          ...(transactionDateFilter ? { paymentDate: transactionDateFilter } : {}),
+          status: PaymentStatus.COMPLETED,
+          booking: {
+            isDeleted: false,
+            status: { in: [BookingStatus.CONFIRMED, BookingStatus.HOLD, BookingStatus.CANCELLED] },
+            hall: { ownerId },
+          },
+        },
+        select: {
+          bookingId: true,
+          amount: true,
+          paymentDate: true,
+          booking: { select: { hallId: true } },
+        },
+      }),
+      prisma.refund.findMany({
+        where: {
+          ...(transactionDateFilter ? { refundDate: transactionDateFilter } : {}),
+          status: "COMPLETED",
+          booking: {
+            isDeleted: false,
+            hall: { ownerId },
+          },
+        },
+        select: {
+          amount: true,
+          refundDate: true,
+          booking: { select: { hallId: true } },
+        },
+      }),
+    ]);
+
+    return {
+      payments: payments.map((payment) => ({
+        bookingId: payment.bookingId,
+        hallId: payment.booking.hallId,
+        amount: Number(payment.amount),
+        paymentDate: payment.paymentDate,
+      })),
+      refunds: refunds.map((refund) => ({
+        hallId: refund.booking.hallId,
+        amount: Number(refund.amount),
+        refundDate: refund.refundDate,
+      })),
+    };
+  }
+
   async getOverview(user: AuthPayload, dateRange?: { startDate?: string; endDate?: string }) {
     const karachiNow = getKarachiDateParts();
     const today = karachiNow.dateStr;
@@ -349,9 +414,9 @@ export class ReportService {
 
   async getMonthlyRevenueChart(
     user: AuthPayload,
-    dateRange?: { startDate?: string; endDate?: string }
+    dateRange?: ReportDateRange,
+    activity?: PaymentDateActivity
   ) {
-    const ownerId = getEffectiveOwnerId(user);
     const months: { label: string; displayLabel: string; yearMonth: string; isSelected: boolean }[] = [];
     const anchorInput = dateRange?.endDate || dateRange?.startDate;
     let anchorYear: number;
@@ -386,48 +451,20 @@ export class ReportService {
       months.push({ label, displayLabel, yearMonth, isSelected });
     }
 
-    // Monthly income charts calculate ACTUAL received payments minus COMPLETED refunds (by date in Asia/Karachi)
-    const paymentWhere: any = {
-      status: PaymentStatus.COMPLETED,
-      booking: {
-        isDeleted: false,
-        status: { in: [BookingStatus.CONFIRMED, BookingStatus.HOLD, BookingStatus.CANCELLED] },
-        hall: { ownerId },
-      },
-    };
-    const paymentDateFilter = getReportDateTimeFilter(dateRange);
-    if (Object.keys(paymentDateFilter).length > 0) {
-      paymentWhere.paymentDate = paymentDateFilter;
-    }
-
-    const [payments, completedRefunds] = await Promise.all([
-      prisma.payment.findMany({
-        where: paymentWhere,
-        select: {
-          bookingId: true,
-          amount: true,
-          paymentDate: true,
-        },
-      }),
-      refundService.getAllRefunds(dateRange || {}, user),
-    ]);
-
-    const onlyCompletedRefunds = (completedRefunds?.refunds || []).filter(
-      (r) => r.status === "COMPLETED"
-    );
+    const transactionActivity = activity ?? (await this.getPaymentDateActivity(user, dateRange));
 
     return months.map((m) => {
-      const monthPayments = payments.filter((p) => {
+      const monthPayments = transactionActivity.payments.filter((p) => {
         const ym = getKarachiYearMonth(new Date(p.paymentDate));
         return ym === m.yearMonth;
       });
-      const monthRefunds = onlyCompletedRefunds.filter((r) => {
+      const monthRefunds = transactionActivity.refunds.filter((r) => {
         const ym = getKarachiYearMonth(new Date(r.refundDate));
         return ym === m.yearMonth;
       });
-      const grossReceived = monthPayments.reduce((acc, p) => acc + Number(p.amount || 0), 0);
-      const refundedAmt = monthRefunds.reduce((acc, r) => acc + Number(r.amount || 0), 0);
-      const revenue = Math.max(0, grossReceived - refundedAmt);
+      const grossReceived = monthPayments.reduce((acc, p) => acc + p.amount, 0);
+      const refundedAmt = monthRefunds.reduce((acc, r) => acc + r.amount, 0);
+      const revenue = grossReceived - refundedAmt;
       const uniqueBookingIds = new Set(monthPayments.map((p) => p.bookingId));
       return {
         month: m.displayLabel,
@@ -444,7 +481,11 @@ export class ReportService {
     });
   }
 
-  async getHallIncomeReport(user: AuthPayload, dateRange?: { startDate?: string; endDate?: string }) {
+  async getHallIncomeReport(
+    user: AuthPayload,
+    dateRange: ReportDateRange | undefined,
+    activity: PaymentDateActivity
+  ) {
     const ownerId = getEffectiveOwnerId(user);
     const where = { ownerId };
 
@@ -459,7 +500,6 @@ export class ReportService {
       };
     }
 
-    const paymentDateFilter = getReportDateTimeFilter(dateRange);
     const halls = await prisma.hall.findMany({
       where,
       include: {
@@ -482,44 +522,16 @@ export class ReportService {
     });
 
     const allBookingIds = halls.flatMap((h) => h.bookings.map((b) => b.id));
-    const [refundsMap, payments, completedRefunds] = await Promise.all([
-      refundService.getRefundsByBookingIds(allBookingIds),
-      prisma.payment.findMany({
-        where: {
-          ...(Object.keys(paymentDateFilter).length ? { paymentDate: paymentDateFilter } : {}),
-          status: PaymentStatus.COMPLETED,
-          booking: {
-            isDeleted: false,
-            status: { in: [BookingStatus.CONFIRMED, BookingStatus.HOLD, BookingStatus.CANCELLED] },
-            hall: { ownerId },
-          },
-        },
-        select: { amount: true, booking: { select: { hallId: true } } },
-      }),
-      prisma.refund.findMany({
-        where: {
-          ...(Object.keys(paymentDateFilter).length ? { refundDate: paymentDateFilter } : {}),
-          status: "COMPLETED",
-          booking: {
-            isDeleted: false,
-            status: { in: [BookingStatus.CONFIRMED, BookingStatus.HOLD, BookingStatus.CANCELLED] },
-            hall: { ownerId },
-          },
-        },
-        select: { amount: true, booking: { select: { hallId: true } } },
-      }),
-    ]);
+    const refundsMap = await refundService.getRefundsByBookingIds(allBookingIds);
 
     const collectedByHall = new Map<string, number>();
-    for (const payment of payments) {
-      const hallId = payment.booking.hallId;
-      collectedByHall.set(hallId, (collectedByHall.get(hallId) || 0) + Number(payment.amount));
+    for (const payment of activity.payments) {
+      collectedByHall.set(payment.hallId, (collectedByHall.get(payment.hallId) || 0) + payment.amount);
     }
 
     const refundedByHall = new Map<string, number>();
-    for (const refund of completedRefunds) {
-      const hallId = refund.booking.hallId;
-      refundedByHall.set(hallId, (refundedByHall.get(hallId) || 0) + Number(refund.amount));
+    for (const refund of activity.refunds) {
+      refundedByHall.set(refund.hallId, (refundedByHall.get(refund.hallId) || 0) + refund.amount);
     }
 
     return halls.map((h) => {
@@ -538,7 +550,7 @@ export class ReportService {
           pending += fin.remainingBalance;
         }
       }
-      const netIncome = Math.max(0, collected - totalRefunded);
+      const netIncome = collected - totalRefunded;
       const activeBookings = h.bookings.filter(
         (b) => b.status === BookingStatus.CONFIRMED || b.status === BookingStatus.HOLD
       );
@@ -566,31 +578,7 @@ export class ReportService {
    * Monthly & Yearly Cashflow Reports strictly calculated by actual Payment.paymentDate
    * and completed Refund.refundDate in Asia/Karachi timezone.
    */
-  async getPaymentDateSummaries(
-    user: AuthPayload,
-    dateRange?: { startDate?: string; endDate?: string }
-  ) {
-    const ownerFilter = { hall: { ownerId: getEffectiveOwnerId(user) } };
-    const paymentDateFilter = getReportDateTimeFilter(dateRange);
-
-    const [payments, refundsRes] = await Promise.all([
-      prisma.payment.findMany({
-        where: {
-          ...(Object.keys(paymentDateFilter).length ? { paymentDate: paymentDateFilter } : {}),
-          status: PaymentStatus.COMPLETED,
-          booking: {
-            isDeleted: false,
-            status: { in: [BookingStatus.CONFIRMED, BookingStatus.HOLD, BookingStatus.CANCELLED] },
-            ...ownerFilter,
-          },
-        },
-        select: { amount: true, paymentDate: true },
-      }),
-      refundService.getAllRefunds(dateRange || {}, user),
-    ]);
-
-    const completedRefunds = (refundsRes?.refunds || []).filter((r) => r.status === "COMPLETED");
-
+  async getPaymentDateSummaries(activity: PaymentDateActivity) {
     const monthlyMap: Record<
       string,
       { period: string; received: number; refunded: number; netIncome: number; paymentsCount: number; refundsCount: number }
@@ -600,10 +588,10 @@ export class ReportService {
       { period: string; received: number; refunded: number; netIncome: number; paymentsCount: number; refundsCount: number }
     > = {};
 
-    for (const p of payments) {
+    for (const p of activity.payments) {
       const ym = getKarachiYearMonth(new Date(p.paymentDate));
       const yr = ym.slice(0, 4);
-      const amt = Number(p.amount || 0);
+      const amt = p.amount;
 
       if (!monthlyMap[ym]) {
         monthlyMap[ym] = { period: ym, received: 0, refunded: 0, netIncome: 0, paymentsCount: 0, refundsCount: 0 };
@@ -618,10 +606,10 @@ export class ReportService {
       yearlyMap[yr].paymentsCount += 1;
     }
 
-    for (const r of completedRefunds) {
+    for (const r of activity.refunds) {
       const ym = getKarachiYearMonth(new Date(r.refundDate));
       const yr = ym.slice(0, 4);
-      const amt = Number(r.amount || 0);
+      const amt = r.amount;
 
       if (!monthlyMap[ym]) {
         monthlyMap[ym] = { period: ym, received: 0, refunded: 0, netIncome: 0, paymentsCount: 0, refundsCount: 0 };
@@ -638,12 +626,20 @@ export class ReportService {
 
     const finalize = (arr: typeof monthlyMap) =>
       Object.values(arr)
-        .map((row) => ({ ...row, netIncome: Math.max(0, row.received - row.refunded) }))
+        .map((row) => ({ ...row, netIncome: row.received - row.refunded }))
         .sort((a, b) => b.period.localeCompare(a.period));
+
+    const totalReceived = activity.payments.reduce((total, payment) => total + payment.amount, 0);
+    const totalRefunded = activity.refunds.reduce((total, refund) => total + refund.amount, 0);
 
     return {
       monthlySummary: finalize(monthlyMap).slice(0, 12),
       yearlySummary: finalize(yearlyMap),
+      cashflowTotals: {
+        received: totalReceived,
+        refunded: totalRefunded,
+        netIncome: totalReceived - totalRefunded,
+      },
     };
   }
 }

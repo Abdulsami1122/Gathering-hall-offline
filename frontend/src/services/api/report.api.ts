@@ -93,6 +93,12 @@ export interface PaymentDateSummaryRow {
   refundsCount: number;
 }
 
+export interface PaymentDateCashflowTotals {
+  received: number;
+  refunded: number;
+  netIncome: number;
+}
+
 export interface CommissionReport {
   currentCommissionRate: number;
   totalCommissionAllTime: number;
@@ -118,6 +124,8 @@ export const reportApi = {
       halls?: HallIncomeReport[];
       monthlySummary?: PaymentDateSummaryRow[];
       yearlySummary?: PaymentDateSummaryRow[];
+      cashflowTotals?: PaymentDateCashflowTotals;
+      monthlyChart?: OwnerOverview["monthlyChart"];
     }>("/reports/halls", { params });
   },
 

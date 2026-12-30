@@ -8,6 +8,7 @@ import { customerApi, Customer, CustomerLedger } from "@/services/api/customer.a
 import { DateRangeFilter, DateFilterValue } from "@/components/ui/date-range-filter";
 import { getKarachiToday, todayRange, isSingleDay, useKarachiMidnightReset } from "@/lib/karachiDate";
 import { computeAccountStatus, computeBookingFinancials } from "@/lib/financials";
+import { printDocument } from "@/lib/print-document";
 import { formatEventTypeLabel } from "@/lib/event-types";
 import { useAuth } from "@/context/auth-context";
 import { PermissionGuard } from "@/components/auth/permission-guard";
@@ -134,7 +135,7 @@ export default function OwnerCustomersPage() {
     : "No customer accounts found matching your query.";
 
   const handleTriggerPrint = () => {
-    window.print();
+    void printDocument();
   };
 
   const activeCustomer = ledgerData?.customer;

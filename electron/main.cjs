@@ -1,4 +1,4 @@
-const { app, BrowserWindow, dialog } = require("electron");
+const { app, BrowserWindow, dialog, ipcMain } = require("electron");
 const crypto = require("node:crypto");
 const fs = require("node:fs");
 const net = require("node:net");
@@ -9,8 +9,93 @@ const { ensurePersistentDatabase, toDatabaseUrl } = require("./persistent-storag
 const LOCAL_HOST = "127.0.0.1";
 const BACKEND_PORT = 5000;
 const FRONTEND_PORT = 3000;
+const PRINT_CHANNEL = "gathering-hall:print";
 const children = [];
 let mainWindow;
+
+function showPrinterHelp(window, title, message, reason) {
+  const detail = [
+    reason,
+    "Connect a USB printer, or connect this computer to the Wi-Fi printer's local network, then try again.",
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+
+  return dialog.showMessageBox(window, {
+    type: "warning",
+    title,
+    message,
+    detail,
+    buttons: ["OK"],
+    defaultId: 0,
+  });
+}
+
+ipcMain.handle(PRINT_CHANNEL, async (event) => {
+  const window = BrowserWindow.fromWebContents(event.sender);
+  if (!window || window.isDestroyed()) {
+    throw new Error("The print window is no longer available.");
+  }
+
+  let printers;
+  try {
+    printers = await event.sender.getPrintersAsync();
+  } catch (error) {
+    console.error("Could not check the installed printers:", error);
+    await showPrinterHelp(
+      window,
+      "Cannot access printers",
+      "Gathering Hall could not check the printers installed on this computer."
+    );
+    return false;
+  }
+
+  if (printers.length === 0) {
+    await showPrinterHelp(
+      window,
+      "No printer found",
+      "No printers are installed or available on this computer."
+    );
+    return false;
+  }
+
+  return new Promise((resolve) => {
+    const showPrintFailure = (reason) => {
+      if (window.isDestroyed()) {
+        resolve(false);
+        return;
+      }
+
+      showPrinterHelp(
+        window,
+        "Printing failed",
+        "Gathering Hall could not send this document to the printer.",
+        reason || "The printer did not accept the print job."
+      ).then(
+        () => resolve(false),
+        (error) => {
+          console.error("Could not show the printer error message:", error);
+          resolve(false);
+        }
+      );
+    };
+
+    try {
+      event.sender.print({ silent: false, printBackground: true }, (success, failureReason) => {
+        if (success) {
+          resolve(true);
+        } else if (failureReason && /cancel/i.test(failureReason)) {
+          resolve(false);
+        } else {
+          showPrintFailure(failureReason);
+        }
+      });
+    } catch (error) {
+      console.error("Electron could not start the print job:", error);
+      showPrintFailure(error instanceof Error ? error.message : String(error));
+    }
+  });
+});
 
 function getPersistentSecrets(userDataPath) {
   const secretsPath = path.join(userDataPath, "jwt-secrets.json");
@@ -151,6 +236,7 @@ async function start() {
     autoHideMenuBar: true,
     icon: path.join(__dirname, "..", "build", "icon.ico"),
     webPreferences: {
+      preload: path.join(__dirname, "preload.cjs"),
       contextIsolation: true,
       nodeIntegration: false,
     },

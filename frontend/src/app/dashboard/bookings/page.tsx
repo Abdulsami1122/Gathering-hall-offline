@@ -12,6 +12,7 @@ import { DateRangeFilter, DateFilterValue } from "@/components/ui/date-range-fil
 import { computeBookingFinancials, canCancelBooking, canDeleteBooking } from "@/lib/financials";
 import { BOOKING_EVENT_TYPES, formatEventTypeLabel } from "@/lib/event-types";
 import { downloadReceiptPdf } from "@/lib/receipt-pdf";
+import { printDocument } from "@/lib/print-document";
 import { getKarachiToday, todayRange, isSingleDay, useKarachiMidnightReset } from "@/lib/karachiDate";
 import { useAuth, getSessionHoursLabel } from "@/context/auth-context";
 import { PermissionGuard } from "@/components/auth/permission-guard";
@@ -833,7 +834,7 @@ export default function OwnerBookingsPage() {
   };
 
   const handlePrint = () => {
-    window.print();
+    void printDocument();
   };
 
   if (!canManageBookings) {

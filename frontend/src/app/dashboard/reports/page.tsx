@@ -2,12 +2,13 @@
 
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { reportApi, HallIncomeReport, PaymentDateSummaryRow } from "@/services/api/report.api";
+import { reportApi } from "@/services/api/report.api";
 import { useAuth } from "@/context/auth-context";
 import { PermissionGuard } from "@/components/auth/permission-guard";
 import { STAFF_PERMISSIONS } from "@/lib/permissions";
 import { DateRangeFilter, DateFilterValue } from "@/components/ui/date-range-filter";
 import { MonthlyBarChart } from "@/components/ui/monthly-bar-chart";
+import { printDocument } from "@/lib/print-document";
 import {
   Printer,
 } from "lucide-react";
@@ -27,12 +28,13 @@ export default function OwnerReportsPage() {
           ? { startDate: dateFilter.startDate, endDate: dateFilter.endDate }
           : undefined
       );
-      const list = (res as any)?.reports ?? (res as any)?.halls ?? (Array.isArray(res) ? res : []);
+      const list = res.reports ?? res.halls ?? [];
       return {
-        halls: (list || []) as HallIncomeReport[],
-        monthlySummary: ((res as any)?.monthlySummary || []) as PaymentDateSummaryRow[],
-        yearlySummary: ((res as any)?.yearlySummary || []) as PaymentDateSummaryRow[],
-        monthlyChart: ((res as any)?.monthlyChart || []) as any[],
+        halls: list,
+        monthlySummary: res.monthlySummary ?? [],
+        yearlySummary: res.yearlySummary ?? [],
+        monthlyChart: res.monthlyChart ?? [],
+        cashflowTotals: res.cashflowTotals,
       };
     },
     enabled: canViewReports,
@@ -51,13 +53,16 @@ export default function OwnerReportsPage() {
   const yearlySummary = incomeResponse?.yearlySummary || [];
 
   const totalGrossRevenue = hallsData.reduce((acc, r) => acc + Number(r.grossRevenue ?? r.totalRevenue ?? 0), 0);
-  const totalCollected = hallsData.reduce((acc, r) => acc + Number(r.totalCollected ?? 0), 0);
+  const totalCollected =
+    incomeResponse?.cashflowTotals?.received ??
+    monthlySummary.reduce((total, row) => total + Number(row.received ?? 0), 0);
   const totalWaived = hallsData.reduce((acc, r) => acc + Number(r.totalWaived ?? 0), 0);
-  const totalRefunded = hallsData.reduce((acc, r) => acc + Number(r.totalRefunded ?? 0), 0);
-  const netIncome = hallsData.reduce(
-    (acc, r) => acc + Number(r.netIncome ?? Math.max(0, Number(r.totalCollected ?? 0) - Number(r.totalRefunded ?? 0))),
-    0
-  );
+  const totalRefunded =
+    incomeResponse?.cashflowTotals?.refunded ??
+    monthlySummary.reduce((total, row) => total + Number(row.refunded ?? 0), 0);
+  const netIncome =
+    incomeResponse?.cashflowTotals?.netIncome ??
+    monthlySummary.reduce((total, row) => total + Number(row.netIncome ?? 0), 0);
   const remainingPayments = hallsData.reduce((acc, r) => acc + Number(r.pendingBalance ?? 0), 0);
 
   const monthlyData =
@@ -96,7 +101,7 @@ export default function OwnerReportsPage() {
             align="right"
           />
           <button
-            onClick={() => window.print()}
+            onClick={() => void printDocument()}
             className="whitespace-nowrap rounded-lg border border-[#d6cec3] bg-white px-4 py-2 text-xs sm:text-sm font-semibold text-[#1f2421] hover:bg-[#faf7f2] transition shadow-xs flex items-center gap-1.5 cursor-pointer"
           >
             <Printer className="h-4 w-4 text-[#7a6f60]" />

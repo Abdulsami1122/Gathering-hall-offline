@@ -22,6 +22,7 @@ import {
 } from "date-fns";
 import { hallApi, Hall, ensureOwnerHall, HALL_QUERY_KEYS } from "@/services/api/hall.api";
 import { bookingApi, CalendarAvailabilityEvent } from "@/services/api/booking.api";
+import { printDocument } from "@/lib/print-document";
 import { Modal } from "@/components/ui/modal";
 import { BOOKING_EVENT_TYPES, formatEventTypeLabel } from "@/lib/event-types";
 import { useAuth, getSessionHoursLabel } from "@/context/auth-context";
@@ -2093,7 +2094,7 @@ export default function AvailabilityCalendarPage() {
               {canPrintVoucher ? (
                 <button
                   type="button"
-                  onClick={() => window.print()}
+                  onClick={() => void printDocument()}
                   className="rounded-xl border border-[#e5ded4] bg-white hover:bg-[#faf7f2] px-3.5 py-2 text-xs font-bold text-[#1f2421] transition flex items-center gap-1.5 cursor-pointer shadow-xs active:scale-[0.98]"
                 >
                   <Printer className="h-3.5 w-3.5 text-[#7a7368]" /> Print Voucher

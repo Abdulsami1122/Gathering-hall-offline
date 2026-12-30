@@ -26,16 +26,19 @@ export class ReportController {
       }
       const startDate = req.query.startDate as string | undefined;
       const endDate = req.query.endDate as string | undefined;
+      const dateRange = { startDate, endDate };
+      const activity = await reportService.getPaymentDateActivity(req.user, dateRange);
       const [data, summaries, monthlyChart] = await Promise.all([
-        reportService.getHallIncomeReport(req.user, { startDate, endDate }),
-        reportService.getPaymentDateSummaries(req.user, { startDate, endDate }),
-        reportService.getMonthlyRevenueChart(req.user, { startDate, endDate }),
+        reportService.getHallIncomeReport(req.user, dateRange, activity),
+        reportService.getPaymentDateSummaries(activity),
+        reportService.getMonthlyRevenueChart(req.user, dateRange, activity),
       ]);
       apiSuccess(res, {
         halls: data,
         reports: data,
         monthlySummary: summaries.monthlySummary,
         yearlySummary: summaries.yearlySummary,
+        cashflowTotals: summaries.cashflowTotals,
         monthlyChart,
       });
     } catch (err: unknown) {

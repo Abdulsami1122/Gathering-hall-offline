@@ -8,6 +8,7 @@ import { bookingApi } from "@/services/api/booking.api";
 import { Modal } from "@/components/ui/modal";
 import { DateRangeFilter, DateFilterValue } from "@/components/ui/date-range-filter";
 import { getKarachiToday, todayRange, isSingleDay, useKarachiMidnightReset } from "@/lib/karachiDate";
+import { printDocument } from "@/lib/print-document";
 import { useAuth } from "@/context/auth-context";
 import { PermissionGuard } from "@/components/auth/permission-guard";
 import { STAFF_PERMISSIONS } from "@/lib/permissions";
@@ -173,7 +174,7 @@ export default function OwnerPaymentsPage() {
   };
 
   const handlePrint = () => {
-    window.print();
+    void printDocument();
   };
 
   // Aggregated metrics from actual payment transactions, refunds & separate waivers
