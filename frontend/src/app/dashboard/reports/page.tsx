@@ -117,7 +117,7 @@ export default function OwnerReportsPage() {
             PKR {totalGrossRevenue.toLocaleString()}
           </p>
           <p className="text-[11px] text-[#7a6f60] font-normal mt-1">
-            Total active agreed rent
+            {hasDateFilter ? "Active rent for selected event dates" : "Total active agreed rent"}
           </p>
         </div>
 
@@ -129,7 +129,7 @@ export default function OwnerReportsPage() {
             PKR {totalCollected.toLocaleString()}
           </p>
           <p className="text-[11px] text-[#7a6f60] font-normal mt-1">
-            Completed receipts only
+            {hasDateFilter ? "Payments received in selected period" : "All completed receipts"}
           </p>
         </div>
 
@@ -141,7 +141,7 @@ export default function OwnerReportsPage() {
             PKR {totalWaived.toLocaleString()}
           </p>
           <p className="text-[11px] text-[#7a6f60] font-normal mt-1">
-            Excluded from income
+            {hasDateFilter ? "Waivers for selected event dates" : "Excluded from income"}
           </p>
         </div>
 
@@ -153,7 +153,7 @@ export default function OwnerReportsPage() {
             PKR {totalRefunded.toLocaleString()}
           </p>
           <p className="text-[11px] text-[#7a6f60] font-normal mt-1">
-            Completed refunds deducted
+            {hasDateFilter ? "Refunds issued in selected period" : "Completed refunds deducted"}
           </p>
         </div>
 
@@ -165,7 +165,7 @@ export default function OwnerReportsPage() {
             PKR {netIncome.toLocaleString()}
           </p>
           <p className="text-[11px] text-[#7a6f60] font-normal mt-1">
-            Received minus refunds
+            {hasDateFilter ? "Selected-period receipts minus refunds" : "Received minus refunds"}
           </p>
         </div>
 
@@ -177,7 +177,7 @@ export default function OwnerReportsPage() {
             PKR {remainingPayments.toLocaleString()}
           </p>
           <p className="text-[11px] text-[#7a6f60] font-normal mt-1">
-            Remaining customer dues
+            {hasDateFilter ? "Dues for selected event bookings" : "Remaining customer dues"}
           </p>
         </div>
       </div>
@@ -190,7 +190,7 @@ export default function OwnerReportsPage() {
           <div>
             <h2 className="font-serif text-lg sm:text-xl text-[#1f2421] font-normal">Income by month</h2>
             <p className="text-xs text-[#7a6f60] font-normal mt-0.5">
-              Actual received payments per month {hasDateFilter ? "(centered on selected date)" : "(excludes waived & unpaid balances)"}
+              Actual received payments {hasDateFilter ? "in the selected period" : "per month (excludes waived & unpaid balances)"}
             </p>
           </div>
           <span className="text-xs font-semibold px-3 py-1 rounded-full border border-[#d6cec3] bg-white text-[#1e382b]">
@@ -209,7 +209,7 @@ export default function OwnerReportsPage() {
           <div className="border-b border-[#e5ded4] p-4">
             <h3 className="font-serif text-base text-[#1f2421] font-normal">Monthly Payment Date Report</h3>
             <p className="text-[11px] text-[#7a6f60]">
-              Actual payments received minus completed refunds (grouped by Payment Date in Asia/Karachi)
+              Actual payments received minus completed refunds (grouped by Payment Date in Asia/Karachi{hasDateFilter ? ", filtered to the selected period" : ""})
             </p>
           </div>
           <div className="overflow-x-auto">
@@ -302,7 +302,7 @@ export default function OwnerReportsPage() {
       <div className="print:hidden rounded-2xl border border-[#e5ded4] bg-[#faf7f2] overflow-hidden shadow-2xs">
         <div className="border-b border-[#e5ded4] p-5">
           <h3 className="font-serif text-lg text-[#1f2421] font-normal">Venue Revenue Breakdown</h3>
-          <p className="text-xs text-[#7a6f60] font-normal mt-0.5">Gross bookings, actual collections, waivers, refunds, net income, and pending dues</p>
+          <p className="text-xs text-[#7a6f60] font-normal mt-0.5">Booking totals use event dates; payments and refunds use transaction dates</p>
         </div>
 
         <div className="overflow-x-auto">
